@@ -147,6 +147,7 @@ export function App() {
             تخطَّ الإعداد وسأضبط أهدافي يدويًا
           </button>
           {notice && <p role="status" className="mt-2 text-center text-sm">{notice}</p>}
+          <AuthorCredit />
         </main>
       </div>
     );
@@ -376,6 +377,8 @@ export function App() {
           <GoalTab settings={settings} foods={catalog.data?.foods ?? []} onNotice={setNotice} invalidate={invalidate} />
         )}
         {tab === "goal" && !settings && <p className="py-10 text-center text-[var(--dim)]">جارٍ التحميل…</p>}
+
+        <AuthorCredit />
 
         {notice && (
           <div role="status" className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-full bg-[var(--text)] px-4 py-2 text-center text-sm text-[var(--bg)] shadow-lg">
@@ -912,6 +915,14 @@ function GoalTab({ settings, foods, onNotice, invalidate }: {
         قيم الأطعمة تقديرات لكل 100غ؛ دقة التسجيل تأتي من وزن الحصة.
       </p>
     </div>
+  );
+}
+
+function AuthorCredit() {
+  return (
+    <footer className="mt-10 border-t border-[var(--border)] pt-4 text-center text-sm font-semibold text-[var(--dim)]">
+      إعداد: د. عثمان محمد الشقيفي
+    </footer>
   );
 }
 
