@@ -131,10 +131,7 @@ export function ExerciseStats({ exercise, logs, currentVolume, selectedDate }: {
   }));
   if (sessions.length === 0 && currentVolume <= 0) {
     return (
-      <p className="mt-3 rounded-xl bg-[var(--surface)] p-3 text-sm text-[var(--dim)]">
-        لا جلسات سابقة مسجلة لـ{exercise.name} بعد. سجّل وزن كل مجموعة وتكراراتها واحفظ الحصة،
-        وستظهر هنا مقارنتك بآخر جلسة ورقمك القياسي وتقدير 1RM واقتراح وزن الجلسة القادمة.
-      </p>
+      <p className="mt-3 rounded-xl bg-[var(--surface)] p-3 text-sm text-[var(--dim)]">لا جلسات سابقة لـ{exercise.name} بعد.</p>
     );
   }
   return (
@@ -165,8 +162,7 @@ export function ExerciseStats({ exercise, logs, currentVolume, selectedDate }: {
         <p className="mt-2 flex gap-2 rounded-xl bg-[var(--accent-soft)] p-2.5 text-sm leading-6">
           <AlertTriangle size={17} className="mt-0.5 shrink-0 text-[var(--warn)]" />
           <span>
-            ثبات ملحوظ: آخر 3 جلسات بلا تقدم في الحجم أو الوزن. لكسره جرّب واحدًا: أسبوع تخفيف بـ90٪ من الوزن،
-            أو مجموعة إضافية، أو توقف ثانية عند التمدد، أو قدّم هذا التمرين أول الحصة.
+            ثبات: 3 جلسات بلا تقدم. جرّب أسبوع تخفيف 90٪ أو مجموعة إضافية.
           </span>
         </p>
       )}
@@ -316,10 +312,7 @@ export function StrengthAnalytics({ logs, plans, onNotice, invalidate }: {
           <Trophy size={18} className="text-[var(--accent)]" /> أرقامي القياسية PR وتقدير 1RM
         </h3>
         {prs.length === 0 ? (
-          <p className="mt-2 text-sm leading-6 text-[var(--dim)]">
-            لا أرقام بعد. سجّل أوزانك وتكراراتك في أي حصة واحفظها، وستظهر هنا أثقل أوزانك
-            وتقدير أقصى تكرار واحد بمعادلة Epley لكل تمرين.
-          </p>
+          <p className="mt-2 text-sm text-[var(--dim)]">لا أرقام بعد.</p>
         ) : (
           <>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -337,7 +330,6 @@ export function StrengthAnalytics({ logs, plans, onNotice, invalidate }: {
                 </div>
               ))}
             </div>
-            {prs.length > 9 && <p className="mt-2 text-xs text-[var(--dim)]">تُعرض أعلى 9 تمارين بـ1RM من أصل {prs.length} تمرينًا مسجلًا؛ تفاصيل كل تمرين في بطاقته أعلاه.</p>}
           </>
         )}
       </section>
@@ -347,7 +339,7 @@ export function StrengthAnalytics({ logs, plans, onNotice, invalidate }: {
           <History size={18} className="text-[var(--accent)]" /> سجل الحصص التاريخي
         </h3>
         {historySessions.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--dim)]">لا حصص محفوظة بعد — أول حصة تحفظها ستظهر هنا بتفاصيلها وحجمها.</p>
+          <p className="mt-2 text-sm text-[var(--dim)]">لا حصص محفوظة بعد.</p>
         ) : (
           <ul className="mt-2 divide-y divide-[var(--border)]">
             {historySessions.slice(0, 30).map((s) => {
@@ -387,10 +379,6 @@ export function StrengthAnalytics({ logs, plans, onNotice, invalidate }: {
             })}
           </ul>
         )}
-        {historySessions.length > 30 && (
-          <p className="mt-1 text-xs text-[var(--dim)]">تُعرض أحدث 30 حصة من أصل {historySessions.length}؛ الكل في تصدير CSV والنسخة الاحتياطية.</p>
-        )}
-
         <div className="mt-4 grid grid-cols-3 gap-2">
           <button type="button" onClick={exportCsv} disabled={logs.length === 0}
             className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface2)] px-2 py-3 text-sm font-bold disabled:opacity-50">
