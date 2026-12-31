@@ -958,7 +958,6 @@ function BodyEntryCard({ onOpen }: { onOpen: () => void }) {
       <Ruler size={26} aria-hidden className="shrink-0" />
       <span>
         <span className="block text-base font-extrabold">قياسات الجسم</span>
-        <span className="block text-sm opacity-90">انقر على الجزء في صورة الجسم واكتب قياسه بالسم</span>
       </span>
     </button>
   );
