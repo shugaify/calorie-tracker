@@ -254,9 +254,9 @@ export function StrengthAnalytics({ logs, plans, onNotice, invalidate }: {
       api.importWorkoutBackup({
         logs: backup.logs,
         plans: backup.plans
-          .filter((p) => ["push", "pull", "legs", "home"].includes(p.splitDay))
+          .filter((p) => ["push", "pull", "legs", "home", "outdoor"].includes(p.splitDay))
           .map((p) => ({
-            splitDay: p.splitDay as "push" | "pull" | "legs" | "home",
+            splitDay: p.splitDay as "push" | "pull" | "legs" | "home" | "outdoor",
             exercises: p.exercises,
           })),
       }),

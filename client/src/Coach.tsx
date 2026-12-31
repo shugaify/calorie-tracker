@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Brain, Camera, ClipboardCopy, Download, Dumbbell, Flame, HeartPulse, Home, Lock, Mic, Moon,
+  Brain, Camera, ClipboardCopy, Download, Dumbbell, Flame, HeartPulse, Home, Mic, Moon, TreePine,
   Sparkles, Target, TrendingDown, TrendingUp, UtensilsCrossed,
 } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
-import { SPLIT_DAYS, WEEKDAY_LABELS } from "./workout";
+import { SPLIT_DAYS } from "./workout";
 
 const FIELDS = actionFields<typeof Actions>();
 type Coach = ApiResponse<typeof api, "getCoach">;
@@ -225,14 +225,14 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
   const rotationNextKey = settings?.rotationNext ?? "push";
   const chooseRestToday = useMutation({
     mutationFn: () => api.setDayKind({ date: todayKey, kind: "rest" }),
-    onSuccess: () => { invalidate(); onNotice("اخترت الراحة اليوم بنفسك — وتقدر تغيّر رأيك وتتمرن في أي وقت، الحصة غير مقفلة."); },
+    onSuccess: () => { invalidate(); onNotice("يوم راحة."); },
     onError: () => onNotice("تعذّر حفظ اختيار الراحة."),
   });
   const overrideAndTrain = useMutation({
     mutationFn: () => api.setDayKind({ date: todayKey, kind: "training" }),
     onSuccess: () => {
       invalidate();
-      onNotice("تجاوزت اقتراح المدرب باختيارك؛ الحصة مفتوحة لك بالأسفل.");
+      onNotice("يوم تمرين.");
       onOpenWorkout(rotationNextKey);
     },
     onError: () => onNotice("تعذّر فتح الحصة، حاول مرة أخرى."),
@@ -338,21 +338,12 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
   };
 
   const nextSession = SPLIT_DAYS[settings?.rotationNext ?? "push"]?.label ?? "دفع Push";
-  const todayWeekday = new Date(`${todayKey}T00:00:00`).getDay();
-  // لا إغلاق أسبوعي: الجمعة يوم عادي، والإغلاق تعليم لتاريخ مفرد فقط
-  const gymClosedToday = data?.gymClosedDates.includes(todayKey) ?? false;
-  const gymClosedTomorrow = data?.gymClosedDates.includes(shiftDate(todayKey, 1)) ?? false;
 
   return (
     <div className="pt-4">
       <h2 className="flex items-center gap-2 text-lg font-bold">
         <Sparkles size={20} className="text-[var(--accent)]" /> المدرب الذكي
       </h2>
-      {gymClosedTomorrow && !gymClosedToday && (
-        <p className="mt-2 flex items-center gap-1.5 rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--warn)]">
-          <Lock size={15} /> غدًا {WEEKDAY_LABELS[(todayWeekday + 1) % 7]}: الجيم مقفل
-        </p>
-      )}
       {coach.isPending && <p className="py-10 text-center text-[var(--dim)]">جارٍ التحميل…</p>}
 
       {data && (
@@ -401,19 +392,22 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
             )}
           </Section>
 
-          <Section title={`جاهزية اليوم — حصة ${nextSession}`} icon={<HeartPulse size={18} />}
+          <Section title="جاهزية اليوم" icon={<HeartPulse size={18} />}
             note="ألم حاد أو دوخة أو ألم صدر = أوقف التمرين وراجع مختصًا.">
-            {gymClosedToday && (
-              <div className="mt-3 rounded-2xl bg-[var(--accent-soft)] p-3 text-sm leading-6">
-                <p className="flex items-center gap-1.5 font-bold text-[var(--warn)]">
-                  <Lock size={15} /> اليوم {WEEKDAY_LABELS[todayWeekday]}: الجيم مقفل — لهذا التاريخ فقط
-                </p>
-                <button type="button" onClick={() => onOpenWorkout("home")}
-                  className="mt-2 flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2.5 font-bold text-[var(--on-accent)]">
-                  <Home size={15} /> تمرين منزلي خفيف
-                </button>
-              </div>
-            )}
+            <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="مكان التمرين">
+              <button type="button" onClick={() => onOpenWorkout(rotationNextKey)}
+                className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-2.5 text-sm font-bold text-[var(--on-accent)]">
+                <Dumbbell size={15} /> جيم
+              </button>
+              <button type="button" onClick={() => onOpenWorkout("home")}
+                className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface2)] px-3 py-2.5 text-sm font-bold">
+                <Home size={15} /> منزل
+              </button>
+              <button type="button" onClick={() => onOpenWorkout("outdoor")}
+                className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface2)] px-3 py-2.5 text-sm font-bold">
+                <TreePine size={15} /> خارجي
+              </button>
+            </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <label className="text-sm">
                 <span className="mb-1 flex items-center gap-1 text-[var(--dim)]"><Moon size={14} /> نوم الليلة (ساعة)</span>
@@ -430,7 +424,7 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5 text-center font-bold" />
               </label>
               <label className="text-sm">
-                <span className="mb-1 block text-[var(--dim)]">نبض الراحة (اختياري)</span>
+                <span className="mb-1 block text-[var(--dim)]">نبض الراحة</span>
                 <input {...FIELDS.saveReadiness.restingHr} aria-label="نبض الراحة" inputMode="numeric"
                   value={restingHr} placeholder={todayHabit?.restingHr ? String(todayHabit.restingHr) : "من ساعة هواوي"}
                   onChange={(e) => setRestingHr(e.target.value)}
@@ -461,25 +455,23 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
                     onClick={() => overrideAndTrain.mutate()}
                     className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
                     <Dumbbell size={16} />
-                    {readinessAdvice.suggestsRest
-                      ? "تجاوز الاقتراح والتمرين رغم التوصية"
-                      : `افتح حصة ${nextSession.split(" ")[0]}`}
+                    {readinessAdvice.suggestsRest ? "أتمرن" : `افتح ${nextSession.split(" ")[0]}`}
                   </button>
                   <button type="button" disabled={chooseRestToday.isPending}
                     onClick={() => chooseRestToday.mutate()}
                     className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface)] px-3 py-3 font-bold disabled:opacity-50">
-                    <Moon size={16} /> أختار الراحة اليوم
+                    <Moon size={16} /> راحة
                   </button>
                 </div>
               </div>
             )}
             <button type="button" disabled={saveReadiness.isPending} onClick={() => saveReadiness.mutate()}
               className="mt-3 w-full rounded-full bg-[var(--surface2)] py-2.5 font-bold disabled:opacity-50">
-              احفظ جاهزية اليوم
+              احفظ
             </button>
           </Section>
 
-          <Section title="سجّل وجبتك بصوتك أو بجملة واحدة" icon={<Mic size={18} />}
+          <Section title="سجّل وجبتك" icon={<Mic size={18} />}
             note="راجع الكميات قبل الحفظ.">
             <div className="mt-3 flex gap-2">
               <input aria-label="جملة الوجبة" value={sentence}

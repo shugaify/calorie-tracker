@@ -131,7 +131,7 @@ const PATTERNS: Record<string, Pattern> = {
 function patternFor(name: string): Pattern {
   if (/مشي|إطالات/.test(name)) return PATTERNS.walk!;
   if (/ضغط أرضي/.test(name)) return PATTERNS.chestPress!;
-  if (/سكوات بوزن/.test(name)) return PATTERNS.hackSquat!;
+  if (/سكوات بوزن|لانجز/.test(name)) return PATTERNS.hackSquat!;
   if (/جسر/.test(name)) return PATTERNS.legCurl!;
   if (/بلانك/.test(name)) return PATTERNS.abs!;
   if (/هاك/.test(name)) return PATTERNS.hackSquat!;
@@ -189,6 +189,12 @@ function stepsFor(name: string): Steps {
     move: "ثبّت كل إطالة 20–30 ثانية بشد خفيف، دون ارتداد أو دفع قاسٍ.",
     breath: "تنفس بطيء عميق أثناء الثبات.",
     mistakes: ["الارتداد أثناء الإطالة", "الوصول لألم حاد في مفصل"],
+  };
+  if (/لانجز/.test(name)) return {
+    start: "قف مستقيمًا وقدماك بعرض الورك، ويداك على خصرك أو بجانبك للتوازن.",
+    move: "اخطُ خطوة واسعة للأمام وانزل حتى تقترب الركبة الخلفية من الأرض، ثم ادفع بالقدم الأمامية وبدّل الرجل مع كل خطوة.",
+    breath: "اشهق عند النزول، وازفر عند الدفع.",
+    mistakes: ["ركبة أمامية تتجاوز أصابع القدم بكثير", "ميل الجذع للأمام", "خطوة قصيرة تضغط الركبة"],
   };
   if (/مشي/.test(name)) return {
     start: "على السير: ميل 8–12٪. في الحي: أرض مستوية. سرعة مشي سريع تستطيع معها الكلام بجمل قصيرة.",

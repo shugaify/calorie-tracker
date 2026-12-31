@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
   Plus, Minus, ChevronRight, ChevronLeft, Search, X, Trash2, Droplets,
-  Dumbbell, Home, Lock, Moon, Copy, Pencil, Check, CalendarDays, ListChecks, Ruler,
+  Dumbbell, Home, TreePine, Moon, Copy, Pencil, Check, CalendarDays, ListChecks, Ruler,
   TrendingUp, Target, Sparkles, type LucideIcon,
 } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
@@ -12,7 +12,7 @@ import { api, type ApiResponse } from "./api";
 import { ProgramsTab, WorkoutTab } from "./tabs";
 import { BodyTab } from "./Body";
 import { CoachTab } from "./Coach";
-import { SPLIT_DAYS, WEEKDAY_LABELS } from "./workout";
+import { SPLIT_DAYS } from "./workout";
 
 const FIELDS = actionFields<typeof Actions>();
 
@@ -22,11 +22,11 @@ type Food = ApiResponse<typeof api, "getCatalog">["foods"][number];
 type Meal = Entry["meal"];
 type Tab = "today" | "workout" | "programs" | "body" | "coach" | "progress" | "goal";
 
-const MEALS: { key: Meal; label: string; hint: string; share: number }[] = [
-  { key: "breakfast", label: "الفطور", hint: "ابدأ يومك ببروتين", share: 0.25 },
-  { key: "lunch", label: "الغداء", hint: "الوجبة الرئيسية", share: 0.3 },
-  { key: "snack", label: "سناك / قبل التمرين", hint: "طاقة خفيفة", share: 0.1 },
-  { key: "dinner", label: "العشاء", hint: "آخر وجبة، بروتين عالٍ", share: 0.35 },
+const MEALS: { key: Meal; label: string; share: number }[] = [
+  { key: "breakfast", label: "الفطور", share: 0.25 },
+  { key: "lunch", label: "الغداء", share: 0.3 },
+  { key: "snack", label: "سناك", share: 0.1 },
+  { key: "dinner", label: "العشاء", share: 0.35 },
 ];
 
 const QUICK = ["صدر دجاج مشوي", "أرز أبيض مطبوخ", "بيض مسلوق", "واي بروتين", "فول مدمس", "زبدة فول سوداني", "تمر", "شاورما دجاج"];
@@ -78,18 +78,6 @@ export function App() {
     mutationFn: (kind: "training" | "rest") => api.setDayKind({ date, kind }),
     onSuccess: invalidate, onError,
   });
-  const setGymClosed = useMutation({
-    mutationFn: (closed: boolean) => api.setGymClosedDay({ date, closed }),
-    onSuccess: (r) => {
-      invalidate();
-      void queryClient.invalidateQueries({ queryKey: ["workout"] });
-      void queryClient.invalidateQueries({ queryKey: ["coach"] });
-      setNotice(r.closed
-        ? "علّمت هذا التاريخ فقط أن الجيم مقفل؛ لا يتكرر أسبوعيًا، ويمكنك إلغاؤه متى شئت."
-        : "أُلغي إغلاق الجيم لهذا التاريخ؛ اليوم عادي وقابل للتمرين كاملًا.");
-    },
-    onError: () => setNotice("تعذّر حفظ حالة إغلاق الجيم لهذا التاريخ."),
-  });
   const addWater = useMutation({
     mutationFn: (ml: number) => api.addWater({ date, ml }),
     onSuccess: invalidate, onError,
@@ -104,10 +92,6 @@ export function App() {
   });
   const updateGrams = useMutation({
     mutationFn: (v: { id: number; grams: number }) => api.updateEntryGrams(v),
-    onSuccess: invalidate, onError,
-  });
-  const skipOnboarding = useMutation({
-    mutationFn: () => api.skipOnboarding({}),
     onSuccess: invalidate, onError,
   });
   const copyPrev = useMutation({
@@ -129,6 +113,11 @@ export function App() {
   const fiberGoal = settings?.fiberG ?? 30;
   const carbsGoal = Math.max(0, Math.round((calorieGoal - proteinGoal * 4 - fatGoal * 9) / 4));
   const remaining = calorieGoal - t.kcal;
+  // لا أرقام سعرات أو أهداف قبل إدخال الطول والوزن والعمر والجنس والنشاط والهدف
+  const profileComplete = !!(
+    settings?.age && settings?.heightCm && settings?.weightKg
+    && settings?.sex && settings?.activity && settings?.goal
+  );
   const isToday = date === todayKey;
   const dateLabel = new Date(`${date}T00:00:00`).toLocaleDateString("ar", {
     weekday: "long", day: "numeric", month: "long",
@@ -142,24 +131,6 @@ export function App() {
     setPresetFood(food ?? null);
     setAddMeal(meal);
   };
-
-  if (data && settings && !settings.onboarded) {
-    return (
-      <div dir="rtl" className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-        <SafeAreaTopScrim backgroundColor="var(--bg)" />
-        <main className="mx-auto max-w-xl px-4 pb-16 pt-10">
-          <h1 className="text-3xl font-extrabold">أهلًا بك 👋</h1>
-          <ProfileForm settings={settings} onNotice={setNotice} invalidate={invalidate} />
-          <button type="button" onClick={() => skipOnboarding.mutate()}
-            className="mt-4 w-full py-3 text-sm font-semibold text-[var(--dim)]">
-            تخطَّ الإعداد وسأضبط أهدافي يدويًا
-          </button>
-          {notice && <p role="status" className="mt-2 text-center text-sm">{notice}</p>}
-          <AuthorCredit />
-        </main>
-      </div>
-    );
-  }
 
   return (
     <div dir="rtl" className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
@@ -197,66 +168,47 @@ export function App() {
             <div className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-[var(--surface2)] p-1" role="group" aria-label="نوع اليوم">
               <button type="button" onClick={() => setKind.mutate("training")}
                 className={`flex items-center justify-center gap-2 rounded-full py-2 text-sm font-semibold ${kind === "training" ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--dim)]"}`}>
-                <Dumbbell size={16} /> يوم تمرين · {fmt(settings?.trainingCalories ?? 2200)}
+                <Dumbbell size={16} /> يوم تمرين{profileComplete && settings ? ` · ${fmt(settings.trainingCalories)}` : ""}
               </button>
               <button type="button" onClick={() => setKind.mutate("rest")}
                 className={`flex items-center justify-center gap-2 rounded-full py-2 text-sm font-semibold ${kind === "rest" ? "bg-[var(--accent)] text-[var(--on-accent)]" : "text-[var(--dim)]"}`}>
-                <Moon size={16} /> يوم راحة · {fmt(settings?.restCalories ?? 2000)}
+                <Moon size={16} /> يوم راحة{profileComplete && settings ? ` · ${fmt(settings.restCalories)}` : ""}
               </button>
             </div>
 
             {(() => {
-              const weekday = new Date(`${date}T00:00:00`).getDay();
-              // لا إغلاق أسبوعي: الجمعة كغيرها يوم عادي، والإغلاق تعليم
-              // اختياري لهذا التاريخ فقط يضعه المستخدم ويُلغيه متى شاء.
-              const gymClosed = data?.gymClosed ?? false;
-              const tomorrowClosed = data?.gymClosedTomorrow ?? false;
               const rotationNext = settings?.rotationNext ?? "push";
               const nextLabel = SPLIT_DAYS[rotationNext]?.label;
+              const place = (key: string) => {
+                setKind.mutate("training");
+                openWorkout(key);
+              };
+              const places = [
+                { key: rotationNext, label: "جيم", icon: Dumbbell, active: true },
+                { key: "home", label: "منزل", icon: Home, active: false },
+                { key: "outdoor", label: "خارجي", icon: TreePine, active: false },
+              ];
               return (
-                <section className="mb-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label="اختيارك لتمرين اليوم">
-                  <h2 className="flex items-center gap-2 font-bold">
-                    {gymClosed
-                      ? <><Lock size={18} className="text-[var(--accent)]" /> الجيم مقفل {isToday ? "اليوم" : WEEKDAY_LABELS[weekday]} — لهذا التاريخ فقط</>
-                      : <><Dumbbell size={18} className="text-[var(--accent)]" /> حصة اليوم باختيارك</>}
-                  </h2>
-                  <p className="mt-1 text-sm text-[var(--dim)]">
-                    {gymClosed ? `الجيم مقفل اليوم · التالية: ${nextLabel}` : `التالية في الدورة: ${nextLabel}`}
-                  </p>
-                  <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="قرارك لليوم">
+                <section className="mb-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label="تمرين اليوم">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="flex items-center gap-2 font-bold">
+                      <Dumbbell size={18} className="text-[var(--accent)]" /> تمرين اليوم
+                    </h2>
+                    <span className="text-xs font-semibold text-[var(--dim)]">الجيم · {nextLabel}</span>
+                  </div>
+                  <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="مكان التمرين">
+                    {places.map((pl) => (
+                      <button key={pl.label} type="button" onClick={() => place(pl.key)}
+                        className={`flex items-center justify-center gap-1.5 rounded-full px-2 py-2.5 text-sm font-bold ${pl.active ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)]"}`}>
+                        <pl.icon size={15} /> {pl.label}
+                      </button>
+                    ))}
                     <button type="button"
-                      onClick={() => { setKind.mutate("training"); openWorkout(rotationNext); }}
-                      className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-2 py-2.5 text-sm font-bold text-[var(--on-accent)]">
-                      <Dumbbell size={15} />
-                      {gymClosed ? "أتمرن رغم الإغلاق" : `أتمرن: ${nextLabel?.split(" ")[0]}`}
-                    </button>
-                    <button type="button" onClick={() => openWorkout("home")}
+                      onClick={() => { setKind.mutate("rest"); setNotice("يوم راحة."); }}
                       className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface2)] px-2 py-2.5 text-sm font-bold">
-                      <Home size={15} /> منزلي خفيف
-                    </button>
-                    <button type="button"
-                      onClick={() => { setKind.mutate("rest"); setNotice("اخترت الراحة اليوم بنفسك — وتقدر تغيّر رأيك وتتمرن في أي وقت."); }}
-                      className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface2)] px-2 py-2.5 text-sm font-bold">
-                      <Moon size={15} /> أختار الراحة
+                      <Moon size={15} /> راحة
                     </button>
                   </div>
-                  <button type="button" disabled={setGymClosed.isPending}
-                    aria-pressed={gymClosed}
-                    aria-label={gymClosed
-                      ? `إلغاء إغلاق الجيم ${isToday ? "اليوم" : `يوم ${WEEKDAY_LABELS[weekday]}`}`
-                      : `تعليم الجيم مقفل ${isToday ? "اليوم" : `يوم ${WEEKDAY_LABELS[weekday]}`} لهذا التاريخ فقط`}
-                    onClick={() => setGymClosed.mutate(!gymClosed)}
-                    className={`mt-3 flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-50 ${gymClosed ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
-                    <Lock size={15} />
-                    {gymClosed
-                      ? `إلغاء الإغلاق — الجيم مفتوح ${isToday ? "اليوم" : WEEKDAY_LABELS[weekday]}`
-                      : `الجيم مقفل ${isToday ? "اليوم" : `يوم ${WEEKDAY_LABELS[weekday]}`} (لهذا التاريخ فقط)`}
-                  </button>
-                  {tomorrowClosed && !gymClosed && (
-                    <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[var(--warn)]">
-                      <Lock size={13} /> غدًا {WEEKDAY_LABELS[(weekday + 1) % 7]}: الجيم مقفل
-                    </p>
-                  )}
                 </section>
               );
             })()}
@@ -266,6 +218,9 @@ export function App() {
 
             {data && (
               <>
+                {!profileComplete ? (
+                  <CompleteProfileButton onOpen={() => setTab("goal")} />
+                ) : (
                 <section className="rounded-[var(--radius)] bg-[var(--surface)] p-5 shadow-sm" aria-label="ملخص اليوم">
                   <div className="flex items-end justify-between gap-4">
                     <div>
@@ -286,28 +241,22 @@ export function App() {
                   </p>
                   {(data.burnedKcal > 0 || data.sportBurnedKcal > 0) && (
                     <p className="mt-1 text-center text-sm text-[var(--dim)]">
-                      🔥 المحروق بالتمرين والرياضة تقديريًا {fmt(data.burnedKcal)} سعرة · الصافي {fmt(t.kcal - data.burnedKcal)} سعرة
+                      المحروق {fmt(data.burnedKcal)} سعرة · الصافي {fmt(t.kcal - data.burnedKcal)} سعرة
                       {data.sportActivities.length > 0 && (
                         <span className="block text-xs">
-                          نشاطك الرياضي: {data.sportActivities.map((a) => `${a.name} ${fmt(a.durationMin)} دقيقة ≈ ${fmt(a.burnedKcal)}`).join(" · ")}
+                          {data.sportActivities.map((a) => `${a.name} ${fmt(a.durationMin)} دقيقة ≈ ${fmt(a.burnedKcal)}`).join(" · ")}
                         </span>
                       )}
-                      {data.sportBurnedKcal > 0 && data.watchBurnedKcal > 0
-                        && settings?.burnSource !== "devices" && (
-                        <span className="block text-xs text-[var(--warn)]">
-                          عندك استيراد ساعة اليوم ويشمل نشاطك الرياضي، فالمحروق المحتسب من الساعة وحدها منعًا للازدواج.
-                        </span>
-                      )}
-                      <span className="block text-xs">المحروق لا يُضاف لهدف الأكل تلقائيًا</span>
                     </p>
                   )}
                 </section>
+                )}
 
                 <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label="الماء">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2 font-bold"><Droplets size={18} className="text-[var(--water)]" /> الماء</div>
-                      <div className="text-sm text-[var(--dim)]">{fmt(data.waterMl)} من {fmt(settings?.waterMl ?? 2500)} مل</div>
+                      <div className="text-sm text-[var(--dim)]">{profileComplete && settings ? `${fmt(data.waterMl)} من ${fmt(settings.waterMl)} مل` : `${fmt(data.waterMl)} مل`}</div>
                     </div>
                     <div className="flex gap-2">
                       <button type="button" aria-label="التراجع عن آخر ماء" onClick={() => undoWater.mutate()}
@@ -320,18 +269,20 @@ export function App() {
                         className="rounded-full bg-[var(--surface2)] px-4 py-2 font-semibold">+ 500</button>
                     </div>
                   </div>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
-                    <div className="h-full rounded-full bg-[var(--water)] transition-all"
-                      style={{ width: `${Math.min(100, (data.waterMl / (settings?.waterMl ?? 2500)) * 100)}%` }} />
-                  </div>
+                  {profileComplete && settings && (
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
+                      <div className="h-full rounded-full bg-[var(--water)] transition-all"
+                        style={{ width: `${Math.min(100, (data.waterMl / settings.waterMl) * 100)}%` }} />
+                    </div>
+                  )}
                 </section>
 
-                <h2 className="mb-2 mt-6 font-bold">إضافة سريعة — بالغرام، لا بالتخمين</h2>
+                <h2 className="mb-2 mt-6 font-bold">إضافة سريعة</h2>
                 <div className="flex flex-wrap gap-2">
                   {(catalog.data?.foods ?? []).filter((f) => QUICK.includes(f.name)).map((f) => (
                     <button key={f.name} type="button" onClick={() => openAdd("dinner", f)}
                       className="rounded-full bg-[var(--surface)] px-3 py-2 text-sm shadow-sm">
-                      + {f.name} · {fmt((f.kcal100 * f.defaultGrams) / 100)} سعرة/{fmt(f.defaultGrams)}غ
+                      + {f.name}{profileComplete ? ` · ${fmt((f.kcal100 * f.defaultGrams) / 100)} سعرة/${fmt(f.defaultGrams)}غ` : ""}
                     </button>
                   ))}
                 </div>
@@ -353,22 +304,28 @@ export function App() {
                       <section key={meal.key} className="rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label={meal.label}>
                         <div className="flex items-start justify-between">
                           <div>
-                            <h3 className="font-bold">{meal.label} <span className="text-sm font-normal text-[var(--dim)]">{meal.hint}</span></h3>
-                            <p className="mt-1 text-sm text-[var(--dim)]">
-                              أكلت {fmt(mt.kcal)} من {fmt(mealGoal)} سعرة · بروتين {fmt(mt.protein)} من {fmt(mealProtein)}غ
-                            </p>
+                            <h3 className="font-bold">{meal.label}</h3>
+                            {mt.kcal > 0 && (
+                              <p className="mt-1 text-sm text-[var(--dim)]">
+                                {profileComplete
+                                  ? `أكلت ${fmt(mt.kcal)} من ${fmt(mealGoal)} سعرة · بروتين ${fmt(mt.protein)} من ${fmt(mealProtein)}غ`
+                                  : `أكلت ${fmt(mt.kcal)} سعرة · بروتين ${fmt(mt.protein)}غ`}
+                              </p>
+                            )}
                           </div>
                           <button type="button" aria-label={`أضف إلى ${meal.label}`} onClick={() => openAdd(meal.key)}
                             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)]">
                             <Plus size={20} />
                           </button>
                         </div>
-                        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface2)]">
-                          <div className="h-full rounded-full bg-[var(--accent)] transition-all"
-                            style={{ width: `${Math.min(100, mealGoal ? (mt.kcal / mealGoal) * 100 : 0)}%` }} />
-                        </div>
+                        {profileComplete && (
+                          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface2)]">
+                            <div className="h-full rounded-full bg-[var(--accent)] transition-all"
+                              style={{ width: `${Math.min(100, mealGoal ? (mt.kcal / mealGoal) * 100 : 0)}%` }} />
+                          </div>
+                        )}
                         {items.length === 0 ? (
-                          <p className="mt-3 text-sm text-[var(--dim)]">ما سجلت شيئًا هنا بعد</p>
+                          <p className="mt-3 text-sm text-[var(--dim)]">لا شيء بعد</p>
                         ) : (
                           <ul className="mt-2 divide-y divide-[var(--border)]">
                             {items.map((e) => (
@@ -388,12 +345,20 @@ export function App() {
         )}
 
         {tab === "workout" && <WorkoutTab key={workoutFocus?.nonce ?? 0} date={date} onNotice={setNotice} initialKey={workoutFocus?.key ?? null} />}
-        {tab === "programs" && <ProgramsTab date={date} kind={kind} onNotice={setNotice} />}
+        {tab === "programs" && (profileComplete
+          ? <ProgramsTab date={date} kind={kind} onNotice={setNotice} />
+          : settings
+            ? <div className="pt-4"><CompleteProfileButton onOpen={() => setTab("goal")} /></div>
+            : <p className="py-10 text-center text-[var(--dim)]">جارٍ التحميل…</p>)}
         {tab === "body" && <BodyTab onNotice={setNotice} />}
-        {tab === "coach" && <CoachTab todayKey={todayKey} onNotice={setNotice} onOpenWorkout={openWorkout} />}
+        {tab === "coach" && (profileComplete
+          ? <CoachTab todayKey={todayKey} onNotice={setNotice} onOpenWorkout={openWorkout} />
+          : settings
+            ? <div className="pt-4"><CompleteProfileButton onOpen={() => setTab("goal")} /></div>
+            : <p className="py-10 text-center text-[var(--dim)]">جارٍ التحميل…</p>)}
         {tab === "progress" && <ProgressTab todayKey={todayKey} onNotice={setNotice} onOpenBody={() => setTab("body")} />}
         {tab === "goal" && settings && (
-          <GoalTab settings={settings} foods={catalog.data?.foods ?? []} onNotice={setNotice} invalidate={invalidate} />
+          <GoalTab key={profileComplete ? `${settings.trainingCalories}/${settings.restCalories}/${settings.proteinG}/${settings.fatG}/${settings.fiberG}/${settings.waterMl}` : "setup"} settings={settings} profileComplete={profileComplete} foods={catalog.data?.foods ?? []} onNotice={setNotice} invalidate={invalidate} />
         )}
         {tab === "goal" && !settings && <p className="py-10 text-center text-[var(--dim)]">جارٍ التحميل…</p>}
 
@@ -428,6 +393,15 @@ export function App() {
   );
 }
 
+
+function CompleteProfileButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen}
+      className="w-full rounded-[var(--radius)] bg-[var(--accent)] py-4 text-base font-extrabold text-[var(--on-accent)] shadow-sm">
+      أكمل بياناتك
+    </button>
+  );
+}
 
 function Ring({ value, goal, remaining }: { value: number; goal: number; remaining: number }) {
   const r = 52;
@@ -710,9 +684,11 @@ function ProgressTab({ todayKey, onNotice, onOpenBody }: { todayKey: string; onN
   const logged = (data?.days ?? []).filter((d) => d.kcal > 0);
   const avgKcal = logged.length ? logged.reduce((s, d) => s + d.kcal, 0) / logged.length : 0;
   const avgProtein = logged.length ? logged.reduce((s, d) => s + d.protein, 0) / logged.length : 0;
+  const ps = data?.settings;
+  const profileComplete = !!(ps?.age && ps?.heightCm && ps?.weightKg && ps?.sex && ps?.activity && ps?.goal);
   const goalOf = (kind: "training" | "rest") =>
-    kind === "training" ? data?.settings.trainingCalories ?? 2200 : data?.settings.restCalories ?? 2000;
-  const maxKcal = Math.max(goalOf("training"), ...(data?.days ?? []).map((d) => d.kcal), 1);
+    kind === "training" ? ps?.trainingCalories ?? 0 : ps?.restCalories ?? 0;
+  const maxKcal = Math.max(profileComplete ? goalOf("training") : 0, ...(data?.days ?? []).map((d) => d.kcal), 1);
   const measurements = data?.measurements ?? [];
   const weights = measurements.filter((m) => m.weightKg != null);
   const waists = measurements.filter((m) => m.waistCm != null);
@@ -734,7 +710,7 @@ function ProgressTab({ todayKey, onNotice, onOpenBody }: { todayKey: string; onN
                       title={`${d.date}: ${fmt(d.kcal)} سعرة`}
                       style={{
                         height: `${Math.min(100, (d.kcal / maxKcal) * 100)}%`,
-                        background: d.kcal === 0 ? "transparent" : d.kcal > goalOf(d.kind) ? "var(--warn)" : "var(--accent)",
+                        background: d.kcal === 0 ? "transparent" : profileComplete && d.kcal > goalOf(d.kind) ? "var(--warn)" : "var(--accent)",
                       }} />
                   </div>
                   <span className="text-[10px] text-[var(--dim)]">{Number(d.date.slice(8))}</span>
@@ -839,8 +815,9 @@ function TrendLine({ label, points }: { label: string; points: number[] }) {
   );
 }
 
-function GoalTab({ settings, foods, onNotice, invalidate }: {
+function GoalTab({ settings, profileComplete, foods, onNotice, invalidate }: {
   settings: Day["settings"];
+  profileComplete: boolean;
   foods: Food[];
   onNotice: (m: string) => void;
   invalidate: () => void;
@@ -884,6 +861,15 @@ function GoalTab({ settings, foods, onNotice, invalidate }: {
     </label>
   );
 
+  if (!profileComplete) {
+    return (
+      <div className="pt-4">
+        <h2 className="text-lg font-bold">هدفي</h2>
+        <ProfileForm settings={settings} onNotice={onNotice} invalidate={invalidate} />
+      </div>
+    );
+  }
+
   return (
     <div className="pt-4">
       <h2 className="text-lg font-bold">هدفي</h2>
@@ -911,7 +897,7 @@ function GoalTab({ settings, foods, onNotice, invalidate }: {
       <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label="أطعمتي المخصصة">
         <h3 className="font-bold">أطعمتي المخصصة</h3>
         {custom.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--dim)]">لا أطعمة مخصصة بعد — أضفها من زر «أضف أكلك».</p>
+          <p className="mt-2 text-sm text-[var(--dim)]">لا شيء بعد</p>
         ) : (
           <ul className="mt-2 divide-y divide-[var(--border)]">
             {custom.map((f) => (
@@ -969,26 +955,28 @@ function ProfileForm({ settings, onNotice, invalidate }: {
   invalidate: () => void;
 }) {
   const [age, setAge] = useState(settings.age ? String(settings.age) : "");
-  const [sex, setSex] = useState<"male" | "female">(settings.sex === "female" ? "female" : "male");
+  const [sex, setSex] = useState<"male" | "female" | null>(
+    settings.sex === "female" ? "female" : settings.sex === "male" ? "male" : null,
+  );
   const [heightCm, setHeightCm] = useState(settings.heightCm ? String(settings.heightCm) : "");
   const [weightKg, setWeightKg] = useState(settings.weightKg ? String(settings.weightKg) : "");
-  const [activity, setActivity] = useState<"sedentary" | "light" | "moderate" | "high">(
-    (settings.activity as "sedentary" | "light" | "moderate" | "high" | null) ?? "moderate",
+  const [activity, setActivity] = useState<"sedentary" | "light" | "moderate" | "high" | null>(
+    (settings.activity as "sedentary" | "light" | "moderate" | "high" | null) ?? null,
   );
-  const [goal, setGoal] = useState<"lose" | "maintain" | "gain">(
-    (settings.goal as "lose" | "maintain" | "gain" | null) ?? "lose",
+  const [goal, setGoal] = useState<"lose" | "maintain" | "gain" | null>(
+    (settings.goal as "lose" | "maintain" | "gain" | null) ?? null,
   );
   const [error, setError] = useState("");
   const save = useMutation({
-    mutationFn: () => api.saveProfile({
-      age: Number(age), sex, heightCm: Number(heightCm),
-      weightKg: Number(weightKg), activity, goal,
-    }),
-    onSuccess: (r) => {
-      invalidate();
-      onNotice(`هدفك: ${fmt(r.restCalories)} سعرة يوم الراحة و${fmt(r.trainingCalories)} يوم التمرين، بروتين ${fmt(r.proteinG)}غ.`);
+    mutationFn: () => {
+      if (!sex || !activity || !goal) throw new Error("أكمل بياناتك.");
+      return api.saveProfile({
+        age: Number(age), sex, heightCm: Number(heightCm),
+        weightKg: Number(weightKg), activity, goal,
+      });
     },
-    onError: () => setError("تعذّر الحساب — تحقق من القيم المدخلة."),
+    onSuccess: () => { invalidate(); onNotice("حُسب هدفك."); },
+    onError: () => setError("تعذّر الحفظ."),
   });
 
   const numField = (
@@ -1003,7 +991,7 @@ function ProfileForm({ settings, onNotice, invalidate }: {
     </label>
   );
   const choice = <T extends string>(
-    label: string, value: T, set: (v: T) => void, options: { v: T; label: string }[],
+    label: string, value: T | null, set: (v: T) => void, options: { v: T; label: string }[],
   ) => (
     <div className="text-sm">
       <span className="mb-1 block text-[var(--dim)]">{label}</span>
@@ -1022,14 +1010,14 @@ function ProfileForm({ settings, onNotice, invalidate }: {
     <form className="mt-4 space-y-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!age || !heightCm || !weightKg) { setError("أدخل العمر والطول والوزن لحساب هدفك."); return; }
+        if (!age || !heightCm || !weightKg || !sex || !activity || !goal) { setError("أكمل بياناتك."); return; }
         setError("");
         save.mutate();
       }}>
       <div className="grid grid-cols-3 gap-2">
-        {numField("العمر", age, setAge, FIELDS.saveProfile.age, "35")}
-        {numField("الطول (سم)", heightCm, setHeightCm, FIELDS.saveProfile.heightCm, "175")}
-        {numField("الوزن (كجم)", weightKg, setWeightKg, FIELDS.saveProfile.weightKg, "80")}
+        {numField("العمر", age, setAge, FIELDS.saveProfile.age, "")}
+        {numField("الطول (سم)", heightCm, setHeightCm, FIELDS.saveProfile.heightCm, "")}
+        {numField("الوزن (كجم)", weightKg, setWeightKg, FIELDS.saveProfile.weightKg, "")}
       </div>
       {choice("الجنس", sex, setSex, [
         { v: "male", label: "ذكر" }, { v: "female", label: "أنثى" },
@@ -1048,7 +1036,7 @@ function ProfileForm({ settings, onNotice, invalidate }: {
       {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
       <button type="submit" disabled={save.isPending}
         className="w-full rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
-        احسب هدفي اليومي
+        احسب هدفي
       </button>
     </form>
   );

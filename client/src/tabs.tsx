@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, ArrowLeftRight, Bike, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Dumbbell, Flame, Footprints, Home, Lock, Moon, Play, Plus, RotateCcw, Settings2, Sparkles, Square, Target, Timer, Trash2, Volleyball, Watch, Waves, Zap, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowLeftRight, Bike, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Dumbbell, Flame, Footprints, Home, Moon, Play, TreePine, Plus, RotateCcw, Settings2, Sparkles, Square, Target, Timer, Trash2, Volleyball, Watch, Waves, Zap, type LucideIcon } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
@@ -36,7 +36,7 @@ import latImg from "./assets/lat.webp";
 function exerciseImage(name: string): string {
   if (/مشي|إطالات/.test(name)) return walkImg;
   if (/ضغط أرضي/.test(name)) return flatPressImg;
-  if (/سكوات بوزن/.test(name)) return legsImg;
+  if (/سكوات بوزن|لانجز/.test(name)) return legsImg;
   if (/جسر/.test(name)) return legCurlImg;
   if (/بلانك/.test(name)) return absImg;
   if (/هاك/.test(name)) return hackImg;
@@ -81,7 +81,7 @@ export function ProgramsTab({ date, kind, onNotice }: {
     mutationFn: (kcal: number) => api.applyProgramGoal({ date, kcal }),
     onSuccess: (r) => {
       invalidate();
-      onNotice(`طُبّق برنامج ${fmt(r.kcal)} سعرة هدفًا لأيام ${r.kind === "training" ? "التمرين" : "الراحة"}.`);
+      onNotice("طُبّق البرنامج.");
     },
     onError: () => onNotice("تعذّر تطبيق البرنامج."),
   });
@@ -104,7 +104,7 @@ export function ProgramsTab({ date, kind, onNotice }: {
       }),
     onSuccess: (r) => {
       invalidate();
-      onNotice(`نُسخت ${r.added} أصناف إلى سجل اليوم — عدّل أوزانها من تبويب اليوم إن أردت الدقة.`);
+      onNotice(`نُسخت ${r.added} أصناف.`);
     },
     onError: () => onNotice("تعذّر نسخ الوجبات."),
   });
@@ -221,17 +221,14 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
   const workout = useQuery({ queryKey: ["workout", selectedDate], queryFn: () => api.getWorkout({ date: selectedDate }) });
   const splitDays = (workout.data?.splitDays === 3 || workout.data?.splitDays === 5 ? workout.data.splitDays : 4) as 3 | 4 | 5;
   const weekday = new Date(`${selectedDate}T00:00:00`).getDay();
-  // لا إغلاق أسبوعي افتراضيًا — الجمعة يوم عادي؛ الإغلاق تعليم اختياري
-  // لتاريخ مفرد يضعه المستخدم لهذا اليوم فقط ويُلغيه متى شاء.
-  const gymClosedDates = workout.data?.gymClosedDates ?? [];
-  const gymClosedToday = workout.data?.gymClosed ?? false;
   const rotationNext = workout.data?.rotationNext ?? "push";
   const loggedSplit = workout.data?.logs[0]?.splitDay ?? null;
   const [selectedKey, setSelectedKey] = useState<string | null>(initialKey ?? null);
-  // الافتراضي لا يفرض شيئًا: حصة مسجلة تُفتح كما هي، ويوم الإغلاق يفتح
-  // المنزلي الخفيف كخيار، وغيره يفتح التالية في الدورة؛ والتبديل بيدك دائمًا.
+  // الافتراضي لا يفرض شيئًا: حصة مسجلة تُفتح كما هي، وغيرها تالية
+  // دورة الجيم؛ والمكان والراحة اختيار المستخدم دائمًا.
   const activeKey = selectedKey ?? loggedSplit
-    ?? (workout.data?.kind === "rest" ? "rest" : gymClosedToday ? "home" : rotationNext);
+    ?? (workout.data?.kind === "rest" ? "rest" : rotationNext);
+  const activePlace = ["push", "pull", "legs"].includes(activeKey) ? "gym" : activeKey;
   const history = useQuery({ queryKey: ["workout-history"], queryFn: () => api.getWorkoutHistory({}) });
   const historyLogs: LogRow[] = history.data?.logs ?? [];
   const baseDay = SPLIT_DAYS[activeKey] ?? SPLIT_DAYS.push!;
@@ -256,17 +253,6 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
     void queryClient.invalidateQueries({ queryKey: ["workout-history"] });
     void queryClient.invalidateQueries({ queryKey: ["day"] });
   };
-  const setGymClosed = useMutation({
-    mutationFn: (closed: boolean) => api.setGymClosedDay({ date: selectedDate, closed }),
-    onSuccess: (r) => {
-      invalidate();
-      void queryClient.invalidateQueries({ queryKey: ["coach"] });
-      onNotice(r.closed
-        ? `علّمت ${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))} فقط أن الجيم مقفل؛ لا يتكرر أسبوعيًا، ولا تُحتسب حصته، ولا يتقدم التدوير بسببه.`
-        : `أُلغي إغلاق الجيم يوم ${WEEKDAY_LABELS[weekday]}؛ اليوم عادي وقابل للتمرين كاملًا.`);
-    },
-    onError: () => onNotice("تعذّر حفظ حالة إغلاق الجيم لهذا التاريخ."),
-  });
   const chooseDayKind = useMutation({
     mutationFn: (kind: "training" | "rest") => api.setDayKind({ date: selectedDate, kind }),
     onSuccess: invalidate,
@@ -280,7 +266,7 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
   const savePlan = useMutation({
     mutationFn: (exercises: Exercise[]) =>
       api.saveExercisePlan({
-        splitDay: day.key as "push" | "pull" | "legs" | "home",
+        splitDay: day.key as "push" | "pull" | "legs" | "home" | "outdoor",
         exercises: exercises.map((e) => ({
           name: e.name, english: e.english, muscle: e.muscle, sets: e.sets,
           reps: e.reps, restSec: e.restSec, tip: e.tip ?? null, optional: e.optional ?? false,
@@ -340,12 +326,8 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
       invalidate();
       if (r.saved === 0) {
         onNotice("أدخل وزنًا أو تكرارات لمجموعة واحدة على الأقل.");
-      } else if (day.key === "home") {
-        onNotice(`حُفظ التمرين المنزلي الخفيف (${r.saved} مجموعة). لا يُحتسب حصة في الدورة، والتدوير ثابت: التالية ${SPLIT_DAYS[rotationNext]?.label}.`);
-      } else if (r.gymClosed) {
-        onNotice(`حُفظ تمرين ${day.label} (${r.saved} مجموعة) باختيارك رغم إغلاق الجيم، لكنه لا يُحتسب حصة ولا يتقدم التدوير بسببه.`);
       } else {
-        onNotice(`حُفظ تمرين ${day.label} (${r.saved} مجموعة) وصار اليوم يوم تمرين بهدف سعراته.`);
+        onNotice(`حُفظ ${day.label} (${r.saved} مجموعة).`);
       }
     },
     onError: () => onNotice("تعذّر حفظ التمرين."),
@@ -437,13 +419,11 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
     const logged = (workout.data?.weekSessions ?? []).find((w) => w.date === key)?.splitDay ?? null;
     return {
       key, weekday: i, dayNum: Number(key.slice(8)),
-      closed: gymClosedDates.includes(key),
       logged, isToday: key === todayKey, isSelected: key === selectedDate,
     };
   });
   const countedThisWeek = (workout.data?.weekSessions ?? []).filter((w) =>
-    ["push", "pull", "legs"].includes(w.splitDay)
-    && !gymClosedDates.includes(w.date)).length;
+    ["push", "pull", "legs"].includes(w.splitDay)).length;
   // الحجم الحي: وزن × تكرارات من المدخلات الحالية قبل الحفظ
   const liveVolumeOf = (name: string) =>
     (inputs[name] ?? []).reduce((sum, s) => sum + setVolume(s.weight ? Number(s.weight) : null, s.reps ? Number(s.reps) : null), 0);
@@ -484,19 +464,16 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
     setDoneSets({});
     setManageOpen(false);
   };
-  // المستخدم يختار حصة أي يوم بنفسه؛ «راحة» خيار لا قفل.
+  // مكان التمرين اختيار المستخدم كل يوم: جيم أو منزل أو خارجي أو راحة.
   const chooseSession = (key: string) => {
     setSelectedKey(key);
     setSelectedExerciseName(null);
     setBurnExercise(null);
     if (key === "rest") {
       chooseDayKind.mutate("rest");
-      onNotice(`اخترت الراحة يوم ${WEEKDAY_LABELS[weekday]} بنفسك — وتقدر تغيّر رأيك وتتمرن في أي وقت، الحصة غير مقفلة.`);
-    } else if (key !== "home") {
+      onNotice("يوم راحة.");
+    } else {
       chooseDayKind.mutate("training");
-      if (gymClosedToday) {
-        onNotice(`اخترت حصة ${SPLIT_DAYS[key]?.label} رغم إغلاق الجيم؛ مفتوحة لك، ولن تُحتسب في الدورة ولن يتقدم التدوير بسببها.`);
-      }
     }
   };
   const chooseExercise = (ex: Exercise) => {
@@ -508,10 +485,10 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
 
   return (
     <div className="pt-4">
-      <h2 className="text-lg font-bold">تمريني — Push · Pull · Legs</h2>
+      <h2 className="text-lg font-bold">تمريني</h2>
 
       <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="text-sm font-bold">هدف حصص الأسبوع (توزيعها بيدك)</span>
+        <span className="text-sm font-bold">حصص الأسبوع</span>
         <div className="flex gap-1" role="group" aria-label="هدف عدد الحصص أسبوعيًا">
           {([3, 4, 5] as const).map((n) => (
             <button key={n} type="button" aria-pressed={splitDays === n}
@@ -532,16 +509,16 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
           className="flex h-10 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface)]">
           <ChevronRight size={18} />
         </button>
-        <div className="grid flex-1 grid-cols-7 gap-1 text-center text-xs" aria-label="أيام الأسبوع — كلها قابلة للاختيار والتمرين">
+        <div className="grid flex-1 grid-cols-7 gap-1 text-center text-xs" aria-label="أيام الأسبوع">
           {weekDays.map((d) => (
             <button key={d.key} type="button" onClick={() => selectDate(d.key)}
               aria-pressed={d.isSelected}
-              aria-label={`${WEEKDAY_LABELS[d.weekday]} ${d.dayNum}${d.isToday ? " (اليوم)" : ""}${d.closed ? ": الجيم مقفل في هذا التاريخ فقط" : ""}${d.logged ? `: مسجلة حصة ${SPLIT_DAYS[d.logged]?.label ?? d.logged}` : ": اختر حصته بنفسك"}`}
-              className={`rounded-xl px-0.5 py-2 ${d.isSelected ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]" : d.closed ? "bg-[var(--accent-soft)] text-[var(--warn)]" : "bg-[var(--surface)]"} ${d.isToday && !d.isSelected ? "ring-2 ring-[var(--accent)]" : ""}`}>
+              aria-label={`${WEEKDAY_LABELS[d.weekday]} ${d.dayNum}${d.isToday ? " · اليوم" : ""}${d.logged ? ` · ${SPLIT_DAYS[d.logged]?.label ?? d.logged}` : ""}`}
+              className={`rounded-xl px-0.5 py-2 ${d.isSelected ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]" : "bg-[var(--surface)]"} ${d.isToday && !d.isSelected ? "ring-2 ring-[var(--accent)]" : ""}`}>
               <span className="block whitespace-nowrap text-[10px] font-semibold leading-4">{WEEKDAY_SHORT[d.weekday]}</span>
               <span className="block text-sm font-bold leading-5">{d.dayNum}</span>
               <span className="block whitespace-nowrap text-[10px] leading-4 opacity-90">
-                {d.closed ? "مقفل" : d.logged ? SPLIT_DAYS[d.logged]?.label.split(" ")[0] : d.isToday ? "اليوم" : "اختر"}
+                {d.logged ? SPLIT_DAYS[d.logged]?.label.split(" ")[0] : d.isToday ? "اليوم" : "اختر"}
               </span>
             </button>
           ))}
@@ -553,66 +530,66 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
       </div>
 
       <p className="mt-2 text-center text-sm leading-6 text-[var(--dim)]" role="status">
-        {gymClosedToday
-          ? `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: الجيم مقفل · التالية ${SPLIT_DAYS[rotationNext]?.label}`
-          : loggedSplit
-            ? `${WEEKDAY_LABELS[weekday]}: مسجلة حصة ${SPLIT_DAYS[loggedSplit]?.label}`
-            : `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: التالية في الدورة ${SPLIT_DAYS[rotationNext]?.label}`}
+        {loggedSplit
+          ? `${WEEKDAY_LABELS[weekday]} · ${SPLIT_DAYS[loggedSplit]?.label}`
+          : `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))} · الجيم ${SPLIT_DAYS[rotationNext]?.label}`}
       </p>
 
-      <div className="mt-3" role="group" aria-label={`اختيار حصة يوم ${WEEKDAY_LABELS[weekday]}`}>
-        <span className="text-sm font-bold">حصة {WEEKDAY_LABELS[weekday]} باختيارك:</span>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {(["push", "pull", "legs", "home", "rest"] as const).map((key) => (
-            <button key={key} type="button" aria-pressed={activeKey === key}
-              aria-label={key === "rest" ? `اختيار الراحة يوم ${WEEKDAY_LABELS[weekday]}` : `اختيار حصة ${SPLIT_DAYS[key]?.label} يوم ${WEEKDAY_LABELS[weekday]}`}
-              onClick={() => chooseSession(key)}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-sm font-bold ${activeKey === key ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)]"}`}>
-              {key === "home" ? <Home size={15} /> : key === "rest" ? <Moon size={15} /> : <Dumbbell size={15} />}
-              {key === "rest" ? "راحة (اختياري)" : SPLIT_DAYS[key]?.label.split(" ")[0] === "تمرين" ? "منزلي خفيف" : SPLIT_DAYS[key]?.label}
-              {key === rotationNext && (
-                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${activeKey === key ? "bg-black/25" : "bg-[var(--accent-soft)] text-[var(--accent)]"}`}>
-                  التالية في الدورة
-                </span>
-              )}
+      <div className="mt-3" role="group" aria-label="مكان التمرين">
+        <span className="text-sm font-bold">مكان التمرين</span>
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {([
+            { place: "gym", label: "جيم", icon: Dumbbell, key: activePlace === "gym" ? activeKey : rotationNext },
+            { place: "home", label: "منزل", icon: Home, key: "home" },
+            { place: "outdoor", label: "خارجي", icon: TreePine, key: "outdoor" },
+            { place: "rest", label: "راحة", icon: Moon, key: "rest" },
+          ] as const).map((pl) => (
+            <button key={pl.place} type="button" aria-pressed={activePlace === pl.place}
+              onClick={() => chooseSession(pl.key)}
+              className={`flex items-center justify-center gap-1.5 rounded-full px-2 py-2.5 text-sm font-bold ${activePlace === pl.place ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)]"}`}>
+              <pl.icon size={15} /> {pl.label}
             </button>
           ))}
         </div>
+        {activePlace === "gym" && (
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="حصة الجيم">
+            {(["push", "pull", "legs"] as const).map((key) => (
+              <button key={key} type="button" aria-pressed={activeKey === key}
+                onClick={() => chooseSession(key)}
+                className={`flex items-center gap-1.5 rounded-full px-3.5 py-2.5 text-sm font-bold ${activeKey === key ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)]"}`}>
+                {SPLIT_DAYS[key]?.label}
+                {key === rotationNext && (
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${activeKey === key ? "bg-black/25" : "bg-[var(--accent-soft)] text-[var(--accent)]"}`}>
+                    التالية
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <SportActivityCard date={selectedDate} workout={workout.data} onNotice={onNotice} invalidate={invalidate} />
 
-      <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-3 shadow-sm" aria-label="إغلاق الجيم لهذا التاريخ فقط">
-        <h3 className="flex items-center gap-2 text-sm font-bold">
-          <Lock size={16} className="text-[var(--accent)]" /> الجيم مقفل في هذا اليوم؟
-        </h3>
-        <button type="button" disabled={setGymClosed.isPending} aria-pressed={gymClosedToday}
-          aria-label={gymClosedToday
-            ? `إلغاء إغلاق الجيم يوم ${WEEKDAY_LABELS[weekday]}`
-            : `تعليم الجيم مقفل يوم ${WEEKDAY_LABELS[weekday]} لهذا التاريخ فقط`}
-          onClick={() => setGymClosed.mutate(!gymClosedToday)}
-          className={`mt-2 flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-50 ${gymClosedToday ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
-          <Lock size={15} />
-          {gymClosedToday
-            ? `إلغاء الإغلاق — الجيم مفتوح يوم ${WEEKDAY_LABELS[weekday]}`
-            : `الجيم مقفل يوم ${WEEKDAY_LABELS[weekday]} (لهذا التاريخ فقط)`}
-        </button>
-      </section>
-
       {activeKey === "rest" ? (
-        <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-5 text-center shadow-sm" aria-label="راحة باختيارك">
+        <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-5 text-center shadow-sm" aria-label="راحة">
           <Moon size={32} className="mx-auto text-[var(--accent)]" />
-          <h3 className="mt-2 font-bold">راحة باختيارك</h3>
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <h3 className="mt-2 font-bold">راحة</h3>
+          <div className="mt-4 grid grid-cols-3 gap-2">
             <button type="button"
               onClick={() => chooseSession(rotationNext)}
               className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-3 font-bold text-[var(--on-accent)]">
-              <Dumbbell size={16} /> أتمرن رغم اقتراح الراحة
+              <Dumbbell size={16} /> جيم
             </button>
             <button type="button"
               onClick={() => chooseSession("home")}
               className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface2)] px-3 py-3 font-bold">
-              <Home size={16} /> تمرين منزلي خفيف
+              <Home size={16} /> منزل
+            </button>
+            <button type="button"
+              onClick={() => chooseSession("outdoor")}
+              className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface2)] px-3 py-3 font-bold">
+              <TreePine size={16} /> خارجي
             </button>
           </div>
         </section>
@@ -623,8 +600,8 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
           <span className="text-sm text-[var(--dim)]">{day.muscles}</span>
         </div>
         <p className="mt-2 text-sm text-[var(--dim)]">
-          {day.key === "home"
-            ? "بوزن الجسم · لا يُحتسب حصة في الدورة"
+          {day.key === "home" || day.key === "outdoor"
+            ? "بوزن الجسم"
             : "إحماء 5–10 دقائق · راحة 90ث للكبير و60 للعزل · مشي مائل 15 دقيقة أخيرًا"}
         </p>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center" aria-label="حجم التمرين الحي">
@@ -875,7 +852,7 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
         )}
         <button type="button" disabled={saveLogs.isPending} onClick={() => saveLogs.mutate()}
           className="mt-4 w-full rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
-          {day.key === "home" ? "احفظ التمرين المنزلي الخفيف" : "احفظ تمرين اليوم"}
+          احفظ تمرين اليوم
         </button>
         <p className="mt-3 text-xs text-[var(--dim)]">ألم حاد في مفصل = أوقف التمرين.</p>
       </section>
@@ -988,7 +965,7 @@ function BurnForm({ date, splitDay, exercise, bodyWeightKg, onNotice, invalidate
     }),
     onSuccess: (r) => {
       invalidate();
-      onNotice(`سُجّل ${exercise.name}: نحو ${fmt(r.burnedKcal)} سعرة محروقة تقديريًا.`);
+      onNotice(`سُجّل ${exercise.name}.`);
     },
     onError: () => setError("تعذّر الحفظ — تحقق من القيم."),
   });
@@ -1096,9 +1073,9 @@ function SportActivityCard({ date, workout, onNotice, invalidate }: {
     onSuccess: (r) => {
       refreshAll();
       if (r.watchConflict && !r.countedInBurn) {
-        onNotice(`سُجّل ${r.name} (${fmt(durationMin)} دقيقة ≈ ${fmt(r.burnedKcal)} سعرة) وصار اليوم يوم تمرين. تنبيه ازدواج: عندك استيراد ساعة اليوم ويشمل هذا النشاط، فالمحروق المحتسب في الصافي من الساعة وحدها ولا يُضاف فوقها.`);
+        onNotice(`سُجّل ${r.name}.`);
       } else {
-        onNotice(`سُجّل ${r.name}: نحو ${fmt(r.burnedKcal)} سعرة محروقة، وصار اليوم يوم تمرين. لا يُحتسب حصة حديد ولا يقدّم التدوير.`);
+        onNotice(`سُجّل ${r.name}.`);
       }
     },
     onError: () => setError("تعذّر الحفظ — تحقق من المدة والاسم."),
@@ -1310,7 +1287,7 @@ function WatchSection({ date, workout, onNotice, invalidate }: {
                 className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-center font-semibold" />
             </label>
             <label className="text-sm">
-              <span className="mb-1 block text-[var(--dim)]">الخطوات (اختياري)</span>
+              <span className="mb-1 block text-[var(--dim)]">الخطوات</span>
               <input {...FIELDS.saveWatchImport.steps} aria-label="خطوات الساعة"
                 value={steps} onChange={(e) => setSteps(e.target.value)} placeholder="8000"
                 className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-2 text-center font-semibold" />
@@ -1319,12 +1296,12 @@ function WatchSection({ date, workout, onNotice, invalidate }: {
           {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
           <button type="submit" disabled={save.isPending}
             className="w-full rounded-full bg-[var(--accent)] py-2.5 font-bold text-[var(--on-accent)] disabled:opacity-50">
-            احفظ استيراد اليوم
+            احفظ
           </button>
         </form>
       )}
       <div className="mt-3">
-        <span className="text-sm text-[var(--dim)]">مصدر المحروق المعتمد (لمنع الازدواج):</span>
+        <span className="text-sm text-[var(--dim)]">مصدر المحروق</span>
         <div className="mt-1 flex gap-1" role="group" aria-label="مصدر السعرات المحروقة">
           {([["auto", "تلقائي"], ["watch", "الساعة"], ["devices", "الأجهزة والرياضة"]] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={workout?.burnSource === v}
@@ -1334,11 +1311,6 @@ function WatchSection({ date, workout, onNotice, invalidate }: {
             </button>
           ))}
         </div>
-        {imported && deviceBurned > 0 && (
-          <p className="mt-2 text-xs text-[var(--warn)]">
-            يُحتسب مصدر محروق واحد فقط في الصافي، لا مجموعهما.
-          </p>
-        )}
       </div>
     </section>
   );

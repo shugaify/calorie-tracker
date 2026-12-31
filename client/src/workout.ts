@@ -57,10 +57,10 @@ export const SPLIT_DAYS: Record<string, SplitDay> = {
       walk,
     ],
   },
-  // تمرين منزلي خفيف اختياري ليوم إغلاق الجيم/الإجازة أو أي يوم يختاره
-  // المستخدم؛ لا يُحتسب حصة في الدورة ولا يقدّم التدوير.
+  // أماكن التمرين: جيم (دفع/سحب/أرجل) أو منزل أو خارجي، والراحة خيار.
+  // المنزل والخارجي بوزن الجسم ولا يقدّمان دورة الجيم.
   home: {
-    key: "home", label: "تمرين منزلي خفيف", muscles: "وزن الجسم · بلا أجهزة",
+    key: "home", label: "منزل", muscles: "وزن الجسم · بلا أجهزة",
     exercises: [
       { name: "مشي خفيف في الحي", english: "Easy Walk", muscle: "كارديو خفيف", sets: 1, reps: "20-30 دقيقة", restSec: 0, tip: "سرعة تستطيع معها الكلام بجمل كاملة" },
       { name: "ضغط أرضي / على الحائط", english: "Push-up / Wall Push-up", muscle: "صدر وذراعان", sets: 3, reps: "8-15", restSec: 60, tip: "على الحائط إن كان الأرضي ثقيلًا اليوم" },
@@ -70,11 +70,21 @@ export const SPLIT_DAYS: Record<string, SplitDay> = {
       { name: "إطالات خفيفة", english: "Light Stretching", muscle: "مرونة واستشفاء", sets: 1, reps: "5-10 دقائق", restSec: 0, optional: true },
     ],
   },
+  outdoor: {
+    key: "outdoor", label: "خارجي", muscles: "هواء طلق · وزن الجسم",
+    exercises: [
+      { name: "مشي سريع", english: "Brisk Walk", muscle: "كارديو", sets: 1, reps: "20-30 دقيقة", restSec: 0, tip: "سرعة ترفع النبض وتستطيع معها الكلام بجمل قصيرة" },
+      { name: "ضغط أرضي / على الحائط", english: "Push-up / Wall Push-up", muscle: "صدر وذراعان", sets: 3, reps: "8-15", restSec: 60, tip: "على مقعد أو حائط إن كان الأرضي ثقيلًا اليوم" },
+      { name: "سكوات بوزن الجسم", english: "Bodyweight Squat", muscle: "فخذ كامل", sets: 3, reps: "10-15", restSec: 60 },
+      { name: "لانجز مشي", english: "Walking Lunges", muscle: "فخذ وأرداف", sets: 3, reps: "10 لكل رجل", restSec: 60, tip: "خطوة واسعة وركبة أمامية فوق القدم" },
+      { name: "بلانك بطن", english: "Plank", muscle: "بطن وجذع", sets: 3, reps: "20-40 ثانية", restSec: 60 },
+      { name: "إطالات خفيفة", english: "Light Stretching", muscle: "مرونة واستشفاء", sets: 1, reps: "5-10 دقائق", restSec: 0, optional: true },
+    ],
+  },
 };
 
-// تدوير Rotating PPL: الدورة Push ← Pull ← Legs تستمر بالتتابع
-// دون ربطها بيوم أسبوع ثابت؛ كل أيام الأسبوع قابلة للاختيار والتمرين،
-// والمستخدم يختار حصة أي يوم بنفسه، و«راحة» خيار واقتراح لا قفل.
+// دورة الجيم Push ← Pull ← Legs تستمر بالتتابع دون ربطها بيوم أسبوع
+// ثابت؛ كل يوم يختار المستخدم مكانه: جيم أو منزل أو خارجي أو راحة.
 export const ROTATION = ["push", "pull", "legs"] as const;
 
 
