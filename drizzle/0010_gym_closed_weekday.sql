@@ -1,0 +1,1 @@
+ALTER TABLE settings ADD COLUMN gym_closed_weekday INTEGER NOT NULL DEFAULT 5;

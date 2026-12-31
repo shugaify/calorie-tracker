@@ -1,0 +1,8 @@
+{
+  "description": "تطبيق عربي لحساب السعرات وتتبع الوجبات والماء والوزن والخصر.",
+  "entry": "client/dist/index.html",
+  "name": "تطبيق حساب السعرات",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "ttbyq-hsb-ls-rt"
+}
