@@ -112,13 +112,10 @@ export function ProgramsTab({ date, kind, onNotice }: {
   return (
     <div className="pt-4">
       <h2 className="text-lg font-bold">البرامج الغذائية</h2>
-      <p className="mt-1 text-sm text-[var(--dim)]">
-        من «دليل السعرات الحرارية لخفض الوزن». يومك الحالي {kind === "training" ? "يوم تمرين" : "يوم راحة"} —
-        التطبيق يغيّر هدف هذا النوع من الأيام.
-      </p>
+      <p className="mt-1 text-sm text-[var(--dim)]">يومك الحالي: {kind === "training" ? "يوم تمرين" : "يوم راحة"}</p>
       <div className="mt-3 flex gap-2 rounded-[var(--radius)] bg-[var(--accent-soft)] p-3 text-sm">
         <AlertTriangle size={18} className="shrink-0 text-[var(--warn)]" />
-        <p>البرامج المنخفضة جدًا (1,200–1,500 سعرة) لا تناسب الجميع وتحتاج إشرافًا مختصًا، خاصة مع تمرين المقاومة. اختر برنامجًا قريبًا من هدفك المحسوب في الإعداد.</p>
+        <p>برامج 1,200–1,500 سعرة تحتاج إشراف مختص.</p>
       </div>
 
       <div className="mt-4 space-y-3">
@@ -198,10 +195,6 @@ export function ProgramsTab({ date, kind, onNotice }: {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-[var(--dim)]">
-          من توصيات الدليل: وجبات في أوقاتها، ماء وافر، ألياف كافية، ملح أقل وليمون وبهارات بدلًا منه،
-          وزن أسبوعي صباحًا بنفس اليوم والميزان، ونشاط 150 دقيقة أسبوعيًا على الأقل.
-        </p>
       </section>
     </div>
   );
@@ -531,7 +524,7 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
         </div>
       </div>
       <p className="mt-1 text-xs text-[var(--dim)]">
-        حصص محتسبة هذا الأسبوع: {countedThisWeek} من هدف {splitDays} — في أي أيام تختارها أنت.
+        حصص هذا الأسبوع: {countedThisWeek} من {splitDays}
       </p>
 
       <div className="mt-3 flex items-center gap-1">
@@ -561,10 +554,10 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
 
       <p className="mt-2 text-center text-sm leading-6 text-[var(--dim)]" role="status">
         {gymClosedToday
-          ? `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: علّمته مقفلًا لهذا التاريخ فقط — لا تُحتسب حصته ولا يتقدم التدوير، وحصة ${SPLIT_DAYS[rotationNext]?.label} تبقى هي التالية. اختر منزليًا خفيفًا أو راحة أو تمرينًا كاملًا إن توفر مكان آخر، أو ألغِ الإغلاق بالأسفل.`
+          ? `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: الجيم مقفل · التالية ${SPLIT_DAYS[rotationNext]?.label}`
           : loggedSplit
-            ? `${WEEKDAY_LABELS[weekday]}: مسجلة حصة ${SPLIT_DAYS[loggedSplit]?.label} — وتقدر تبدّلها لأي حصة أخرى من الأسفل.`
-            : `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: لا حصة مفروضة عليك. التالية في الدورة ${SPLIT_DAYS[rotationNext]?.label} كاقتراح، واختر أنت حصة هذا اليوم أو راحته.`}
+            ? `${WEEKDAY_LABELS[weekday]}: مسجلة حصة ${SPLIT_DAYS[loggedSplit]?.label}`
+            : `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: التالية في الدورة ${SPLIT_DAYS[rotationNext]?.label}`}
       </p>
 
       <div className="mt-3" role="group" aria-label={`اختيار حصة يوم ${WEEKDAY_LABELS[weekday]}`}>
@@ -593,11 +586,6 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
         <h3 className="flex items-center gap-2 text-sm font-bold">
           <Lock size={16} className="text-[var(--accent)]" /> الجيم مقفل في هذا اليوم؟
         </h3>
-        <p className="mt-1 text-xs leading-5 text-[var(--dim)]">
-          لا إغلاق أسبوعي افتراضيًا — الجمعة كغيرها يوم عادي قابل للتمرين كاملًا.
-          إن كان الجيم مقفلًا فعلًا يوم {WEEKDAY_LABELS[weekday]} {Number(selectedDate.slice(8))} فعلّم هذا التاريخ فقط؛
-          لا يتكرر أسبوعيًا، ولا تُحتسب حصته، ولا يتقدم التدوير بسببه، ويمكنك إلغاء التعليم متى شئت.
-        </p>
         <button type="button" disabled={setGymClosed.isPending} aria-pressed={gymClosedToday}
           aria-label={gymClosedToday
             ? `إلغاء إغلاق الجيم يوم ${WEEKDAY_LABELS[weekday]}`
@@ -615,10 +603,6 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
         <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-5 text-center shadow-sm" aria-label="راحة باختيارك">
           <Moon size={32} className="mx-auto text-[var(--accent)]" />
           <h3 className="mt-2 font-bold">راحة باختيارك</h3>
-          <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-[var(--dim)]">
-            هذا قرارك أنت، لا فرض من التطبيق ولا من المدرب. حصة {SPLIT_DAYS[rotationNext]?.label} تبقى
-            هي التالية في الدورة متى أردت، وتقدر تغيّر رأيك الآن وتختار أي حصة لهذا اليوم.
-          </p>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button type="button"
               onClick={() => chooseSession(rotationNext)}
@@ -640,8 +624,8 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
         </div>
         <p className="mt-2 text-sm text-[var(--dim)]">
           {day.key === "home"
-            ? "خيار خفيف بوزن الجسم ليوم إغلاق الجيم أو أي يوم تختاره؛ لا يُحتسب حصة في الدورة ولا يقدّم التدوير. اختر ما يناسبك من القائمة واترك الباقي، فلا شيء مفروض."
-            : "إحماء 5–10 دقائق + مجموعة إحماء خفيفة. التمبو: نزول ببطء 2–3 ثوانٍ بمدى حركي كامل. الراحة 90 ثانية للتمارين الكبيرة و60 للعزل. زد الوزن حين تكمل أعلى التكرارات في كل المجموعات، واختم بـ15 دقيقة مشي مائل."}
+            ? "بوزن الجسم · لا يُحتسب حصة في الدورة"
+            : "إحماء 5–10 دقائق · راحة 90ث للكبير و60 للعزل · مشي مائل 15 دقيقة أخيرًا"}
         </p>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center" aria-label="حجم التمرين الحي">
           <div className="rounded-xl bg-[var(--surface2)] p-3">
@@ -744,7 +728,6 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
           <div className="flex items-end justify-between gap-3">
             <div>
               <h4 className="font-bold">قائمة تمارين {day.label.split(" ")[0]} المصوّرة</h4>
-              <p className="mt-1 text-sm text-[var(--dim)]">اختر التمرين اللي تبغاه، ثم سجّل أوزان كل مجموعة وتكراراتها.</p>
             </div>
             <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-sm font-bold text-[var(--accent)]">
               {doneCount} من {day.exercises.length} مسجّل
@@ -838,7 +821,7 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
                     </button>
                   );
                 })}
-                <span className="text-xs text-[var(--dim)]">اضغط ✓ عند إنهاء المجموعة فيبدأ العدّ مع تنبيه صوتي وبصري واهتزاز.</span>
+                <span className="text-xs text-[var(--dim)]">✓ يبدأ مؤقت الراحة</span>
               </div>
               <div className="mt-3 space-y-2">
                 {(inputs[selectedExercise.name] ?? []).map((s, i) => (
@@ -882,24 +865,19 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
               </div>
               <ExerciseStats exercise={selectedExercise} logs={historyLogs}
                 currentVolume={liveVolumeOf(selectedExercise.name)} selectedDate={selectedDate} />
-              <p className="mt-3 text-xs leading-5 text-[var(--dim)]">تقدر تنتقل لتمرين ثانٍ من القائمة المصوّرة دون أن تضيع الأرقام اللي كتبتها، ثم احفظ الحصة مرة واحدة.</p>
             </div>
           </div>
         ) : (
           <div className="mt-5 rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface2)] p-5 text-center">
             <Dumbbell size={28} className="mx-auto text-[var(--accent)]" />
             <p className="mt-2 font-bold">اختر تمرينًا من القائمة المصوّرة</p>
-            <p className="mt-1 text-sm text-[var(--dim)]">بيفتح لك تسجيل الوزن والتكرارات لكل مجموعة، مع مؤقت الراحة وحساب المحروق.</p>
           </div>
         )}
         <button type="button" disabled={saveLogs.isPending} onClick={() => saveLogs.mutate()}
           className="mt-4 w-full rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
           {day.key === "home" ? "احفظ التمرين المنزلي الخفيف" : "احفظ تمرين اليوم"}
         </button>
-        <p className="mt-3 text-xs leading-5 text-[var(--dim)]">
-          أسبوع تخفيف كل 6–8 أسابيع: نصف الأوزان أو نصف المجموعات. ألم حاد في مفصل = أوقف التمرين واستبدله،
-          والألم العضلي الطبيعي شيء آخر. كارديو خفيف 20–30 دقيقة بعد التمرين أو في أيام الراحة إن اخترتها.
-        </p>
+        <p className="mt-3 text-xs text-[var(--dim)]">ألم حاد في مفصل = أوقف التمرين.</p>
       </section>
       )}
 
@@ -1047,7 +1025,7 @@ function BurnForm({ date, splitDay, exercise, bodyWeightKg, onNotice, invalidate
       <p className="mt-2 text-center text-sm">
         المحروق تقديريًا <b className="text-lg">{fmt(estimate)} سعرة</b>
         <span className="block text-xs text-[var(--dim)]">
-          بمعادلة MET ({met}) × وزن جسمك {bodyWeightKg ?? 70}كجم × المدة — تقدير لا رقم قطعي
+          تقدير تقريبي
           {bodyWeightKg == null && " (أكمل ملفك في «هدفي» لوزن أدق)"}
         </span>
       </p>
@@ -1136,10 +1114,6 @@ function SportActivityCard({ date, workout, onNotice, invalidate }: {
       <h3 className="flex items-center gap-2 font-bold">
         <Volleyball size={18} className="text-[var(--accent)]" /> نشاط اليوم / رياضة
       </h3>
-      <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
-        لعبت كرة قدم أو جريت أو سبحت؟ سجّلها هنا بمدتها وشدتها ويُحسب محروقها في يومك،
-        ويصير اليوم يوم تمرين — دون احتسابها حصة حديد أو تقديم التدوير أو دخولها حجم العضلات وPR.
-      </p>
       <form className="mt-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -1206,15 +1180,13 @@ function SportActivityCard({ date, workout, onNotice, invalidate }: {
         <p className="mt-3 rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-center text-sm">
           المحروق تقديريًا <b className="text-lg">{fmt(estimate)} سعرة</b>
           <span className="block text-xs text-[var(--dim)]">
-            MET مرجعي {met} لـ{option.label} بشدة {INTENSITY_LABELS[intensity]} × وزن جسمك {bodyWeightKg ?? 70}كجم × {fmt(durationMin)} دقيقة — تقدير لا رقم قطعي
-            {bodyWeightKg == null && " (أكمل ملفك في «هدفي» لوزن أدق)"}
+            تقدير تقريبي{bodyWeightKg == null && " — أكمل وزنك في «هدفي» لدقة أعلى"}
           </span>
         </p>
         {watchImport && !manualCounted && (
           <p className="mt-2 flex gap-2 rounded-xl bg-[var(--surface2)] px-3 py-2 text-xs leading-5 text-[var(--warn)]">
             <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-            عندك استيراد ساعة لهذا اليوم ({fmt(watchImport.activeKcal)} سعرة نشاط) ويشمل رياضتك،
-            فالمحروق المحتسب في صافي اليوم من مصدر واحد فقط — الساعة — ولا يُضاف محروق النشاط فوقها منعًا للازدواج.
+            استيراد الساعة اليوم يشمل رياضتك — يُحتسب مصدر واحد فقط.
             سجل النشاط يبقى محفوظًا بتاريخه.
           </p>
         )}
@@ -1230,9 +1202,7 @@ function SportActivityCard({ date, workout, onNotice, invalidate }: {
           <h4 className="text-sm font-bold">
             سجل نشاط {dateLabel}: {fmt(sportBurned)} سعرة محروقة
             <span className="block text-xs font-normal text-[var(--dim)]">
-              {manualCounted
-                ? "داخلة في محروق اليوم وصافي اليوم في تبويب «اليوم»."
-                : "محفوظة في السجل، والمحتسب في الصافي من الساعة وحدها منعًا للازدواج."}
+              {manualCounted ? "داخلة في محروق اليوم" : "المحتسب في الصافي من الساعة وحدها"}
             </span>
           </h4>
           <ul className="mt-2 divide-y divide-[var(--border)]">
@@ -1323,10 +1293,7 @@ function WatchSection({ date, workout, onNotice, invalidate }: {
             setError("");
             save.mutate();
           }}>
-          <p className="text-xs leading-5 text-[var(--dim)]">
-            لا مزامنة مباشرة من Huawei Health إلى Health Connect رسميًا، ولا اتصال مباشر بالساعة داخل التطبيق حاليًا.
-            الطريق العملي: Huawei Health ← تطبيق Health Sync ← Health Connect، ثم انسخ «سعرات النشاط» لليوم من Huawei Health هنا يدويًا.
-          </p>
+          <p className="text-xs text-[var(--dim)]">انسخ «سعرات النشاط» من Huawei Health هنا يدويًا.</p>
           <div className="flex gap-1" role="group" aria-label="مصدر الساعة">
             {([["huawei", "Huawei"], ["galaxy", "Galaxy"], ["apple", "Apple"], ["other", "أخرى"]] as const).map(([v, label]) => (
               <button key={v} type="button" aria-pressed={source === v} onClick={() => setSource(v)}
@@ -1369,7 +1336,7 @@ function WatchSection({ date, workout, onNotice, invalidate }: {
         </div>
         {imported && deviceBurned > 0 && (
           <p className="mt-2 text-xs text-[var(--warn)]">
-            عندك محروق ساعة ({fmt(imported.activeKcal)}) ومحروق أجهزة ورياضة ({fmt(deviceBurned)}) — يُحتسب مصدر واحد فقط في الصافي، لا مجموعهما، لأن سعرات نشاط الساعة تشمل رياضتك وتمرينك.
+            يُحتسب مصدر محروق واحد فقط في الصافي، لا مجموعهما.
           </p>
         )}
       </div>
