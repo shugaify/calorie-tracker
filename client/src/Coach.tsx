@@ -348,13 +348,9 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
       <h2 className="flex items-center gap-2 text-lg font-bold">
         <Sparkles size={20} className="text-[var(--accent)]" /> المدرب الذكي
       </h2>
-      <p className="mt-1 text-sm text-[var(--dim)]">
-        يتعلم من أكلك ووزنك ونومك الفعلي، لا من معادلة ثابتة وحدها.
-        يقترح ولا يفرض: الراحة دائمًا اختيارك، وحصتك لا تُقفل أبدًا.
-      </p>
       {gymClosedTomorrow && !gymClosedToday && (
         <p className="mt-2 flex items-center gap-1.5 rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--warn)]">
-          <Lock size={15} /> غدًا {WEEKDAY_LABELS[(todayWeekday + 1) % 7]} علّمته مقفلًا لهذا التاريخ فقط — لا تُحتسب حصته ولا يتقدم التدوير بسببه، ولك تمرين منزلي خفيف إن أردت.
+          <Lock size={15} /> غدًا {WEEKDAY_LABELS[(todayWeekday + 1) % 7]}: الجيم مقفل
         </p>
       )}
       {coach.isPending && <p className="py-10 text-center text-[var(--dim)]">جارٍ التحميل…</p>}
@@ -385,18 +381,13 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
           </div>
 
           <Section title="السعرات التكيفية Adaptive TDEE" icon={<Brain size={18} />}
-            note="الحدود: التقدير يفترض أن تسجيل الأكل مكتمل وأن 1 كجم ≈ 7700 سعرة؛ احتباس الماء والملح يحرّك الوزن مؤقتًا، لذا لا تعدّل هدفك بناء على يوم واحد.">
+>
             {adaptiveTdee && suggested ? (
               <>
                 <p className="mt-2 text-sm leading-6">
-                  آخر 14 يومًا: سجلت {loggedDays.length} أيام بمتوسط {fmt(avgIntake)} سعرة وبروتين {fmt(avgProtein)}غ،
-                  ووزنك يتحرك {weeklyRate != null ? `${weeklyRate > 0 ? "+" : ""}${weeklyRate.toFixed(2)} كجم/أسبوع` : "—"}.
-                  إذن احتياجك الحقيقي نحو <strong>{fmt(adaptiveTdee)} سعرة</strong>،
-                  وهدف الغد المقترح <strong>{fmt(suggested)} سعرة</strong> ليوم الراحة
-                  و{fmt(suggested + 200)} ليوم التمرين
-                  {suggestionDelta !== 0
-                    ? ` (${suggestionDelta > 0 ? "+" : ""}${fmt(suggestionDelta)} عن هدفك الحالي ${fmt(currentRest)})`
-                    : " (مطابق لهدفك الحالي)"}.
+                  آخر 14 يومًا: {loggedDays.length} أيام · متوسط {fmt(avgIntake)} سعرة · بروتين {fmt(avgProtein)}غ
+                  · الوزن {weeklyRate != null ? `${weeklyRate > 0 ? "+" : ""}${weeklyRate.toFixed(2)} كجم/أسبوع` : "—"}
+                  <span className="block">احتياجك نحو <strong>{fmt(adaptiveTdee)} سعرة</strong> · هدف الغد: <strong>{fmt(suggested)}</strong> راحة / {fmt(suggested + 200)} تمرين{suggestionDelta !== 0 ? ` (${suggestionDelta > 0 ? "+" : ""}${fmt(suggestionDelta)} عن الحالي)` : " (مطابق للحالي)"}</span>
                 </p>
                 <button type="button" disabled={applyTarget.isPending} onClick={() => applyTarget.mutate()}
                   className="mt-3 w-full rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
@@ -404,24 +395,18 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
                 </button>
               </>
             ) : (
-              <p className="mt-2 text-sm leading-6 text-[var(--dim)]">
-                سجّل أكلك 4 أيام على الأقل ووزنك مرتين بفاصل 3 أيام فأكثر،
-                وسيحسب المدرب احتياجك من بياناتك بدل المعادلة. حتى الآن: {loggedDays.length} أيام أكل
-                و{data.weights.length} قياس وزن.
+              <p className="mt-2 text-sm text-[var(--dim)]">
+                يحتاج 4 أيام أكل وقياسي وزن. حتى الآن: {loggedDays.length} أيام · {data.weights.length} قياس.
               </p>
             )}
           </Section>
 
           <Section title={`جاهزية اليوم — حصة ${nextSession}`} icon={<HeartPulse size={18} />}
-            note="المدرب يقترح ولا يفرض، والحصة لا تُقفل: تجاوز الاقتراح وتمرّن متى أردت، أو اختر الراحة بنفسك. الحدود: تقدير إرشادي من مدخلاتك، لا تشخيص طبي. ألم حاد أو دوخة أو ألم صدر = أوقف التمرين وراجع مختصًا.">
+            note="ألم حاد أو دوخة أو ألم صدر = أوقف التمرين وراجع مختصًا.">
             {gymClosedToday && (
               <div className="mt-3 rounded-2xl bg-[var(--accent-soft)] p-3 text-sm leading-6">
                 <p className="flex items-center gap-1.5 font-bold text-[var(--warn)]">
                   <Lock size={15} /> اليوم {WEEKDAY_LABELS[todayWeekday]}: الجيم مقفل — لهذا التاريخ فقط
-                </p>
-                <p className="mt-1 text-[var(--dim)]">
-                  علّمت هذا التاريخ فقط أن الجيم مقفل، فلا حصة تُحتسب اليوم ولا يتقدم التدوير وحصة {nextSession} تبقى هي التالية.
-                  إن أردت حركة اليوم فالتمرين المنزلي الخفيف خيارك، والراحة خيارك أيضًا، ويمكنك إلغاء الإغلاق من تبويب اليوم أو تمريني.
                 </p>
                 <button type="button" onClick={() => onOpenWorkout("home")}
                   className="mt-2 flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2.5 font-bold text-[var(--on-accent)]">
@@ -471,9 +456,6 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
                   توصية المدرب <strong>{readinessAdvice.label}</strong> لحصة {nextSession}،
                   وأوزان العمل المقترحة: {readinessAdvice.load}.
                 </p>
-                <p className="mt-1 font-semibold">
-                  هذا اقتراح فقط: لا تُفرض عليك الراحة ولا تُقفل حصتك، والقرار النهائي لك.
-                </p>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button type="button" disabled={overrideAndTrain.isPending}
                     onClick={() => overrideAndTrain.mutate()}
@@ -498,7 +480,7 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
           </Section>
 
           <Section title="سجّل وجبتك بصوتك أو بجملة واحدة" icon={<Mic size={18} />}
-            note="الحدود: التعرف الصوتي يعتمد على متصفحك وقد لا يتوفر داخل التطبيق؛ التحليل يطابق أصناف الكتالوج فقط، وراجع الكميات قبل الحفظ دائمًا.">
+            note="راجع الكميات قبل الحفظ.">
             <div className="mt-3 flex gap-2">
               <input aria-label="جملة الوجبة" value={sentence}
                 placeholder="مثال: أكلت 200 غرام رز و150 دجاج وتمر"
@@ -563,7 +545,7 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
           </Section>
 
           <Section title="صورة وجبة — تقدير سريع بمساعدتك" icon={<Camera size={18} />}
-            note="بصراحة: لا تعرّف آلي على الصورة هنا؛ الصورة للمعاينة فقط ولا تُحفظ، وأنت تختار الأصناف وكمياتها من القائمة فيحسبها المدرب.">
+            note="الصورة للمعاينة فقط ولا تُحفظ؛ اختر الأصناف بنفسك.">
             <input ref={fileRef} type="file" accept="image/*" className="hidden"
               aria-label="رفع صورة وجبة"
               onChange={(e) => {
@@ -601,7 +583,7 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
           </Section>
 
           <Section title="متى تصل لوزنك المستهدف؟" icon={<Target size={18} />}
-            note="الحدود: توقع خطي من اتجاه وزنك الفعلي؛ يتغير مع التزامك واحتباس الماء، فحدّث وزنك أسبوعيًا على الأقل.">
+>
             <div className="mt-3 flex gap-2">
               <input {...FIELDS.setTargetWeight.targetWeightKg} aria-label="الوزن المستهدف بالكيلوغرام"
                 inputMode="decimal" step="0.5" value={targetInput}
@@ -659,7 +641,7 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
           </Section>
 
           <Section title="تقريرك الأسبوعي" icon={<UtensilsCrossed size={18} />}
-            note="انسخه لأي محادثة أو نزّله ملفًا نصيًا؛ للطباعة افتح الملف المنزّل واطبعه من جهازك.">
+>
             <pre className="mt-3 whitespace-pre-wrap rounded-2xl bg-[var(--surface2)] p-3 font-sans text-sm leading-6">
               {reportText}
             </pre>
