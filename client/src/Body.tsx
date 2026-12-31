@@ -541,7 +541,6 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
       <h2 className="flex items-center gap-2 text-lg font-bold">
         <Ruler size={20} className="text-[var(--accent)]" /> قياسات الجسم
       </h2>
-      <p className="mt-1 text-sm text-[var(--dim)]">انقر على أي نقطة في الجسم، وستفتح نافذة إدخال القياس بالسنتيمتر فورًا.</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="اتجاه الجسم">
         {(["front", "back"] as const).map((v) => (
@@ -558,10 +557,6 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
           {renderFigure("before")}
           {renderFigure("after")}
         </div>
-        <p className="mt-2 text-center text-xs leading-5 text-[var(--dim)]">
-          «قبل» يعرض القياس السابق و«بعد» آخر قياس، والخطوط الملونة الرفيعة على الجسم هي أماكن شريط القياس الصحيحة، والتسميات على الجانبين.
-          انقر أي نقطة أو أي حقل في الجدول تحت، وستفتح نافذة القياس: منها تدخل قياسًا جديدًا وتعدّل أو تحذف أي قياس سابق. اليمين واليسار من جهة جسمك أنت.
-        </p>
       </section>
 
       <section className="mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label="حقول القياسات قبل وبعد">
@@ -600,16 +595,13 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
             </span>
           </button>
         </div>
-        <p className="mt-2 text-xs text-[var(--dim)]">كل القياسات بالسنتيمتر عدا الوزن بالكيلوغرام. انقر أي صف لإدخال قياس جديد له.</p>
       </section>
 
       <section className="mt-3 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label={`تسجيل قياس ${def.label}`}>
         <h3 className="text-base font-bold">{def.label}</h3>
-        <div className="mt-2 rounded-2xl bg-[var(--surface2)] p-3 text-sm leading-6" aria-label={`المكان الصحيح لقياس ${def.label}`}>
-          <p><strong>المكان الصحيح:</strong> {MEASURE_GUIDE[def.key]?.place ?? def.hint}</p>
-          <p><strong>وضعية الجسم:</strong> {MEASURE_GUIDE[def.key]?.posture}</p>
-          <p><strong>الشريط:</strong> {MEASURE_GUIDE[def.key]?.tape}</p>
-        </div>
+        <p className="mt-2 rounded-2xl bg-[var(--surface2)] p-3 text-sm" aria-label={`المكان الصحيح لقياس ${def.label}`}>
+          <strong>المكان الصحيح:</strong> {MEASURE_GUIDE[def.key]?.place ?? def.hint}
+        </p>
 
         {isArm && (
           <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="حالة الذراع">
@@ -641,9 +633,6 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
           className="mt-4 w-full rounded-full bg-[var(--accent)] py-3.5 text-base font-bold text-[var(--on-accent)]">
           أدخل قياس {def.label} بالسم
         </button>
-        {selected === "waist" && (
-          <p className="mt-2 text-xs text-[var(--dim)]">قياس الخصر يظهر أيضًا في تبويب التقدم.</p>
-        )}
 
         {history.length > 0 && !entryOpen && (
           <div className="mt-4 border-t border-[var(--border)] pt-3">
@@ -687,7 +676,6 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
           </button>
         </form>
         {error && !entryOpen && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{error}</p>}
-        <p className="mt-2 text-xs text-[var(--dim)]">الوزن والخصر مرتبطان بتبويب التقدم.</p>
       </section>
 
       {entryOpen && (
@@ -736,7 +724,6 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
                   busy={remove.isPending || update.isPending}
                   onDelete={(id) => remove.mutateAsync(id)}
                   onUpdate={(id, valueCm) => update.mutateAsync({ id, valueCm })} />
-                <p className="mt-2 text-xs text-[var(--dim)]">كتبت قياسًا بالخطأ؟ عدّل قيمته أو احذفه من السجل، ويتحدث قبل/بعد والجدول فورًا.</p>
               </div>
             )}
             <form className="mt-4 space-y-3"
@@ -787,7 +774,7 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
                   className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface2)] px-4 py-3 text-center" />
                 {date > todayKey() && (
                   <span className="mt-1 block text-xs text-[var(--dim)]">
-                    هذا التاريخ بعد تاريخ جهازك الحالي (اختلاف منطقة زمنية)، وسيُحفظ كما اخترته.
+                    سيُحفظ كما اخترته.
                   </span>
                 )}
               </label>
