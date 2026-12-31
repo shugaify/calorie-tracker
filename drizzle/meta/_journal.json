@@ -85,6 +85,13 @@
       "when": 1798725390017,
       "tag": "0012_sport_activities",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798735649737,
+      "tag": "0013_gym_closed_days_per_date",
+      "breakpoints": true
     }
   ]
 }

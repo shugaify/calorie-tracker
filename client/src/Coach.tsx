@@ -339,9 +339,9 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
 
   const nextSession = SPLIT_DAYS[settings?.rotationNext ?? "push"]?.label ?? "دفع Push";
   const todayWeekday = new Date(`${todayKey}T00:00:00`).getDay();
-  const closedWeekday = settings ? settings.gymClosedWeekday : 5;
-  const gymClosedToday = closedWeekday != null && todayWeekday === closedWeekday;
-  const gymClosedTomorrow = closedWeekday != null && (todayWeekday + 1) % 7 === closedWeekday;
+  // لا إغلاق أسبوعي: الجمعة يوم عادي، والإغلاق تعليم لتاريخ مفرد فقط
+  const gymClosedToday = data?.gymClosedDates.includes(todayKey) ?? false;
+  const gymClosedTomorrow = data?.gymClosedDates.includes(shiftDate(todayKey, 1)) ?? false;
 
   return (
     <div className="pt-4">
@@ -354,7 +354,7 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
       </p>
       {gymClosedTomorrow && !gymClosedToday && (
         <p className="mt-2 flex items-center gap-1.5 rounded-2xl bg-[var(--accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--warn)]">
-          <Lock size={15} /> غدًا {WEEKDAY_LABELS[(todayWeekday + 1) % 7]}: إجازة والجيم مقفل — لا تُحتسب حصته ولا يتقدم التدوير بسببه، ولك تمرين منزلي خفيف إن أردت.
+          <Lock size={15} /> غدًا {WEEKDAY_LABELS[(todayWeekday + 1) % 7]} علّمته مقفلًا لهذا التاريخ فقط — لا تُحتسب حصته ولا يتقدم التدوير بسببه، ولك تمرين منزلي خفيف إن أردت.
         </p>
       )}
       {coach.isPending && <p className="py-10 text-center text-[var(--dim)]">جارٍ التحميل…</p>}
@@ -417,11 +417,11 @@ export function CoachTab({ todayKey, onNotice, onOpenWorkout }: {
             {gymClosedToday && (
               <div className="mt-3 rounded-2xl bg-[var(--accent-soft)] p-3 text-sm leading-6">
                 <p className="flex items-center gap-1.5 font-bold text-[var(--warn)]">
-                  <Lock size={15} /> اليوم {WEEKDAY_LABELS[todayWeekday]}: إجازة والجيم مقفل
+                  <Lock size={15} /> اليوم {WEEKDAY_LABELS[todayWeekday]}: الجيم مقفل — لهذا التاريخ فقط
                 </p>
                 <p className="mt-1 text-[var(--dim)]">
-                  لا حصة تُحتسب اليوم ولا يتقدم التدوير؛ حصة {nextSession} تبقى هي التالية.
-                  إن أردت حركة اليوم فالتمرين المنزلي الخفيف خيارك، والراحة خيارك أيضًا.
+                  علّمت هذا التاريخ فقط أن الجيم مقفل، فلا حصة تُحتسب اليوم ولا يتقدم التدوير وحصة {nextSession} تبقى هي التالية.
+                  إن أردت حركة اليوم فالتمرين المنزلي الخفيف خيارك، والراحة خيارك أيضًا، ويمكنك إلغاء الإغلاق من تبويب اليوم أو تمريني.
                 </p>
                 <button type="button" onClick={() => onOpenWorkout("home")}
                   className="mt-2 flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2.5 font-bold text-[var(--on-accent)]">

@@ -78,6 +78,18 @@ export function App() {
     mutationFn: (kind: "training" | "rest") => api.setDayKind({ date, kind }),
     onSuccess: invalidate, onError,
   });
+  const setGymClosed = useMutation({
+    mutationFn: (closed: boolean) => api.setGymClosedDay({ date, closed }),
+    onSuccess: (r) => {
+      invalidate();
+      void queryClient.invalidateQueries({ queryKey: ["workout"] });
+      void queryClient.invalidateQueries({ queryKey: ["coach"] });
+      setNotice(r.closed
+        ? "علّمت هذا التاريخ فقط أن الجيم مقفل؛ لا يتكرر أسبوعيًا، ويمكنك إلغاؤه متى شئت."
+        : "أُلغي إغلاق الجيم لهذا التاريخ؛ اليوم عادي وقابل للتمرين كاملًا.");
+    },
+    onError: () => setNotice("تعذّر حفظ حالة إغلاق الجيم لهذا التاريخ."),
+  });
   const addWater = useMutation({
     mutationFn: (ml: number) => api.addWater({ date, ml }),
     onSuccess: invalidate, onError,
@@ -137,10 +149,6 @@ export function App() {
         <SafeAreaTopScrim backgroundColor="var(--bg)" />
         <main className="mx-auto max-w-xl px-4 pb-16 pt-10">
           <h1 className="text-3xl font-extrabold">أهلًا بك 👋</h1>
-          <p className="mt-2 text-[var(--dim)]">
-            دقيقة واحدة نحسب فيها هدفك اليومي من عمرك وطولك ووزنك ونشاطك،
-            ثم تعدّله متى شئت من تبويب «هدفي».
-          </p>
           <ProfileForm settings={settings} onNotice={setNotice} invalidate={invalidate} />
           <button type="button" onClick={() => skipOnboarding.mutate()}
             className="mt-4 w-full py-3 text-sm font-semibold text-[var(--dim)]">
@@ -199,22 +207,21 @@ export function App() {
 
             {(() => {
               const weekday = new Date(`${date}T00:00:00`).getDay();
-              const closedWeekday = settings ? settings.gymClosedWeekday : 5;
-              const gymClosed = closedWeekday != null && weekday === closedWeekday;
-              const tomorrowClosed = closedWeekday != null && (weekday + 1) % 7 === closedWeekday;
+              // لا إغلاق أسبوعي: الجمعة كغيرها يوم عادي، والإغلاق تعليم
+              // اختياري لهذا التاريخ فقط يضعه المستخدم ويُلغيه متى شاء.
+              const gymClosed = data?.gymClosed ?? false;
+              const tomorrowClosed = data?.gymClosedTomorrow ?? false;
               const rotationNext = settings?.rotationNext ?? "push";
               const nextLabel = SPLIT_DAYS[rotationNext]?.label;
               return (
                 <section className="mb-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label="اختيارك لتمرين اليوم">
                   <h2 className="flex items-center gap-2 font-bold">
                     {gymClosed
-                      ? <><Lock size={18} className="text-[var(--accent)]" /> اليوم {WEEKDAY_LABELS[weekday]}: إجازة — الجيم مقفل</>
+                      ? <><Lock size={18} className="text-[var(--accent)]" /> الجيم مقفل {isToday ? "اليوم" : WEEKDAY_LABELS[weekday]} — لهذا التاريخ فقط</>
                       : <><Dumbbell size={18} className="text-[var(--accent)]" /> حصة اليوم باختيارك</>}
                   </h2>
-                  <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
-                    {gymClosed
-                      ? `لا حصة تُحتسب اليوم ولا يتقدم التدوير؛ حصة ${nextLabel} تبقى هي التالية. القرار لك: تمرين منزلي خفيف، أو تمرين كامل إن توفر مكان آخر، أو راحة باختيارك.`
-                      : `لا حصة مربوطة بيوم ثابت ولا راحة مفروضة. التالية في الدورة ${nextLabel} كاقتراح، واختر أنت حصة اليوم — دفع أو سحب أو أرجل أو منزلي خفيف — أو راحته.`}
+                  <p className="mt-1 text-sm text-[var(--dim)]">
+                    {gymClosed ? `الجيم مقفل اليوم · التالية: ${nextLabel}` : `التالية في الدورة: ${nextLabel}`}
                   </p>
                   <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="قرارك لليوم">
                     <button type="button"
@@ -233,9 +240,21 @@ export function App() {
                       <Moon size={15} /> أختار الراحة
                     </button>
                   </div>
+                  <button type="button" disabled={setGymClosed.isPending}
+                    aria-pressed={gymClosed}
+                    aria-label={gymClosed
+                      ? `إلغاء إغلاق الجيم ${isToday ? "اليوم" : `يوم ${WEEKDAY_LABELS[weekday]}`}`
+                      : `تعليم الجيم مقفل ${isToday ? "اليوم" : `يوم ${WEEKDAY_LABELS[weekday]}`} لهذا التاريخ فقط`}
+                    onClick={() => setGymClosed.mutate(!gymClosed)}
+                    className={`mt-3 flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-50 ${gymClosed ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
+                    <Lock size={15} />
+                    {gymClosed
+                      ? `إلغاء الإغلاق — الجيم مفتوح ${isToday ? "اليوم" : WEEKDAY_LABELS[weekday]}`
+                      : `الجيم مقفل ${isToday ? "اليوم" : `يوم ${WEEKDAY_LABELS[weekday]}`} (لهذا التاريخ فقط)`}
+                  </button>
                   {tomorrowClosed && !gymClosed && (
                     <p className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[var(--warn)]">
-                      <Lock size={13} /> غدًا {WEEKDAY_LABELS[(weekday + 1) % 7]}: إجازة والجيم مقفل — لا تُحتسب حصته ولا يتقدم التدوير بسببه.
+                      <Lock size={13} /> غدًا {WEEKDAY_LABELS[(weekday + 1) % 7]}: الجيم مقفل
                     </p>
                   )}
                 </section>
@@ -598,7 +617,6 @@ function AddSheet({ date, initialMeal, foods, preset, onClose, onDone }: {
               {showCustom ? "إخفاء الطعام المخصص" : "+ طعام مخصص بقيمه لكل 100غ"}
             </button>
             {showCustom && <CustomFoodForm onDone={onDone} />}
-            <p className="mt-3 text-center text-xs text-[var(--dim)]">قيم الكتالوج تقريبية لكل 100غ؛ الوزن الذي تدخله هو ما يُحسب.</p>
           </>
         )}
       </div>
@@ -869,9 +887,6 @@ function GoalTab({ settings, foods, onNotice, invalidate }: {
   return (
     <div className="pt-4">
       <h2 className="text-lg font-bold">هدفي</h2>
-      <p className="mt-1 text-sm text-[var(--dim)]">
-        حدّث بياناتك ليُعاد حساب هدفك، أو عدّل الأرقام يدويًا. الكارب يُحسب تلقائيًا من الباقي.
-      </p>
       <ProfileForm settings={settings} onNotice={onNotice} invalidate={invalidate} />
       <form className="mt-4 space-y-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm"
         onSubmit={(e) => { e.preventDefault(); setError(""); save.mutate(); }}>
@@ -911,9 +926,6 @@ function GoalTab({ settings, foods, onNotice, invalidate }: {
         )}
       </section>
 
-      <p className="mt-4 text-center text-xs text-[var(--dim)]">
-        قيم الأطعمة تقديرات لكل 100غ؛ دقة التسجيل تأتي من وزن الحصة.
-      </p>
     </div>
   );
 }
@@ -1039,9 +1051,6 @@ function ProfileForm({ settings, onNotice, invalidate }: {
         className="w-full rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
         احسب هدفي اليومي
       </button>
-      <p className="text-xs text-[var(--dim)]">
-        الحساب بمعادلة Mifflin-St Jeor مع تعديل الهدف، ويوم التمرين أعلى بـ200 سعرة. تقدير بداية يُضبط بالتجربة والمتابعة.
-      </p>
     </form>
   );
 }

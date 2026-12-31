@@ -60,7 +60,6 @@ const settingsSchema = z.object({
   burnSource: z.string(),
   rotationNext: z.string(),
   targetWeightKg: z.number().nullable(),
-  gymClosedWeekday: z.number().nullable(),
 });
 
 const planExercise = z.object({
@@ -82,9 +81,23 @@ const workoutLogRow = z.object({
   reps: z.number().int().min(0).max(200).nullable(),
 });
 
-// يوم الأسبوع من مفتاح تاريخ YYYY-MM-DD (0=الأحد … 5=الجمعة)
-function weekdayOf(date: string): number {
-  return new Date(`${date}T00:00:00Z`).getUTCDay();
+function shiftDateKey(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// إغلاق الجيم لتاريخ مفرد علّمه المستخدم بنفسه؛ لا إغلاق أسبوعي افتراضيًا
+async function gymClosedDates(ctx: Ctx, from: string, to: string): Promise<string[]> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select().from(schema.gymClosedDays)
+    .where(and(
+      eq(schema.gymClosedDays.userKey, uid(ctx)),
+      gte(schema.gymClosedDays.date, from),
+      lte(schema.gymClosedDays.date, to),
+    ))
+    .orderBy(asc(schema.gymClosedDays.date));
+  return rows.map((r) => r.date);
 }
 
 // فصل بيانات كل مستخدم: المالك يحتفظ ببياناته، وكل زائر/مشارك له مساحته.
@@ -118,10 +131,9 @@ async function loadSettings(ctx: Ctx) {
       burnSource: row.burnSource,
       rotationNext: row.rotationNext,
       targetWeightKg: row.targetWeightKg,
-      gymClosedWeekday: row.gymClosedWeekday,
     };
   }
-  return { trainingCalories: 2200, restCalories: 2000, proteinG: 165, fatG: 60, fiberG: 30, waterMl: 2500, splitDays: 4, age: null, sex: null, heightCm: null, weightKg: null, activity: null, goal: null, onboarded: false, burnSource: "auto", rotationNext: "push", targetWeightKg: null, gymClosedWeekday: 5 };
+  return { trainingCalories: 2200, restCalories: 2000, proteinG: 165, fatG: 60, fiberG: 30, waterMl: 2500, splitDays: 4, age: null, sex: null, heightCm: null, weightKg: null, activity: null, goal: null, onboarded: false, burnSource: "auto", rotationNext: "push", targetWeightKg: null };
 }
 
 const entrySchema = z.object({
@@ -158,10 +170,12 @@ export const Actions = {
       watchBurnedKcal: z.number(),
       sportBurnedKcal: z.number(),
       sportActivities: z.array(sportRow),
+      gymClosed: z.boolean(),
+      gymClosedTomorrow: z.boolean(),
     }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
-      const [settings, kinds, entries, water, burns, watch, sports] = await Promise.all([
+      const [settings, kinds, entries, water, burns, watch, sports, closedDates] = await Promise.all([
         loadSettings(ctx),
         db.select().from(schema.dayTypes).where(and(eq(schema.dayTypes.userKey, uid(ctx)), eq(schema.dayTypes.date, args.date))),
         db.select().from(schema.foodEntries).where(and(eq(schema.foodEntries.userKey, uid(ctx)), eq(schema.foodEntries.date, args.date))).orderBy(asc(schema.foodEntries.id)),
@@ -169,6 +183,7 @@ export const Actions = {
         db.select().from(schema.exerciseBurns).where(and(eq(schema.exerciseBurns.userKey, uid(ctx)), eq(schema.exerciseBurns.date, args.date))),
         db.select().from(schema.watchImports).where(and(eq(schema.watchImports.userKey, uid(ctx)), eq(schema.watchImports.date, args.date))),
         db.select().from(schema.sportActivities).where(and(eq(schema.sportActivities.userKey, uid(ctx)), eq(schema.sportActivities.date, args.date))).orderBy(asc(schema.sportActivities.id)),
+        gymClosedDates(ctx, args.date, shiftDateKey(args.date, 1)),
       ]);
       const deviceBurned = burns.reduce((sum, b) => sum + b.burnedKcal, 0);
       const sportBurned = sports.reduce((sum, s) => sum + s.burnedKcal, 0);
@@ -199,6 +214,8 @@ export const Actions = {
           durationMin: s.durationMin, intensity: s.intensity,
           met: s.met, burnedKcal: s.burnedKcal,
         })),
+        gymClosed: closedDates.includes(args.date),
+        gymClosedTomorrow: closedDates.includes(shiftDateKey(args.date, 1)),
       };
     },
   }),
@@ -606,7 +623,6 @@ export const Actions = {
         burnSource: current.burnSource,
         rotationNext: current.rotationNext,
         targetWeightKg: current.targetWeightKg,
-        gymClosedWeekday: current.gymClosedWeekday,
       };
       await db.insert(schema.settings).values({ userKey: uid(ctx), ...next })
         .onConflictDoUpdate({ target: schema.settings.userKey, set: next });
@@ -640,7 +656,8 @@ export const Actions = {
       }).nullable(),
       burnSource: z.string(),
       rotationNext: z.string(),
-      gymClosedWeekday: z.number().nullable(),
+      gymClosed: z.boolean(),
+      gymClosedDates: z.array(z.string()),
       kind: z.enum(["training", "rest"]).nullable(),
       weekSessions: z.array(z.object({ date: z.string(), splitDay: z.string() })),
       lastMeasurementDate: z.string().nullable(),
@@ -655,7 +672,7 @@ export const Actions = {
       const weekEndDate = new Date(weekStartDate);
       weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 6);
       const fmtKey = (d: Date) => d.toISOString().slice(0, 10);
-      const [settings, logs, habits, burns, watch, measurements, kinds, weekLogs, planRows, sports] = await Promise.all([
+      const [settings, logs, habits, burns, watch, measurements, kinds, weekLogs, planRows, sports, closedDates] = await Promise.all([
         loadSettings(ctx),
         db.select().from(schema.workoutLogs).where(and(eq(schema.workoutLogs.userKey, uid(ctx)), eq(schema.workoutLogs.date, args.date))),
         db.select().from(schema.dailyHabits).where(and(eq(schema.dailyHabits.userKey, uid(ctx)), eq(schema.dailyHabits.date, args.date))),
@@ -670,6 +687,7 @@ export const Actions = {
         )),
         db.select().from(schema.exercisePlans).where(eq(schema.exercisePlans.userKey, uid(ctx))),
         db.select().from(schema.sportActivities).where(and(eq(schema.sportActivities.userKey, uid(ctx)), eq(schema.sportActivities.date, args.date))).orderBy(asc(schema.sportActivities.id)),
+        gymClosedDates(ctx, fmtKey(weekStartDate), fmtKey(weekEndDate)),
       ]);
       const h = habits[0];
       return {
@@ -695,7 +713,8 @@ export const Actions = {
         } : null,
         burnSource: settings.burnSource,
         rotationNext: settings.rotationNext,
-        gymClosedWeekday: settings.gymClosedWeekday,
+        gymClosed: closedDates.includes(args.date),
+        gymClosedDates: closedDates,
         kind: kinds[0]?.kind ?? null,
         weekSessions: [...new Map(weekLogs.map((l) => [l.date, { date: l.date, splitDay: l.splitDay }])).values()]
           .sort((a, b) => a.date.localeCompare(b.date)),
@@ -806,10 +825,9 @@ export const Actions = {
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
       const settings = await loadSettings(ctx);
-      // يوم إغلاق الجيم/الإجازة: لا تُحتسب حصته ولا يتقدم التدوير بسببه،
-      // حتى لو اختار المستخدم التمرين فيه (منزليًا أو في مكان آخر).
-      const gymClosed = settings.gymClosedWeekday != null
-        && weekdayOf(args.date) === settings.gymClosedWeekday;
+      // تاريخ علّمه المستخدم «الجيم مقفل»: لا تُحتسب حصته ولا يتقدم التدوير
+      // بسببه، حتى لو اختار التمرين فيه. غيره — والجمعة منه — يوم عادي كامل.
+      const gymClosed = (await gymClosedDates(ctx, args.date, args.date)).length > 0;
       await db.delete(schema.workoutLogs).where(and(eq(schema.workoutLogs.userKey, uid(ctx)), eq(schema.workoutLogs.date, args.date)));
       let saved = 0;
       for (const l of args.logs) {
@@ -897,11 +915,12 @@ export const Actions = {
         soreness: z.number().nullable(), restingHr: z.number().nullable(),
       })),
       workoutDays: z.array(z.string()),
+      gymClosedDates: z.array(z.string()),
       settings: settingsSchema,
     }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
-      const [settings, entries, kinds, ms, habits, logs] = await Promise.all([
+      const [settings, entries, kinds, ms, habits, logs, closedDates] = await Promise.all([
         loadSettings(ctx),
         db.select().from(schema.foodEntries)
           .where(and(eq(schema.foodEntries.userKey, uid(ctx)), gte(schema.foodEntries.date, args.from), lte(schema.foodEntries.date, args.to))),
@@ -915,6 +934,7 @@ export const Actions = {
           .orderBy(asc(schema.dailyHabits.date)),
         db.select().from(schema.workoutLogs)
           .where(and(eq(schema.workoutLogs.userKey, uid(ctx)), gte(schema.workoutLogs.date, args.from), lte(schema.workoutLogs.date, args.to))),
+        gymClosedDates(ctx, args.from, shiftDateKey(args.to, 1)),
       ]);
       const kindMap = new Map(kinds.map((k) => [k.date, k.kind]));
       const byDate = new Map<string, { kcal: number; protein: number }>();
@@ -942,11 +962,12 @@ export const Actions = {
           date: h.date, sleepHours: h.sleepHours, steps: h.steps,
           soreness: h.soreness, restingHr: h.restingHr,
         })),
-        // حصص محتسبة فقط: دفع/سحب/أرجل خارج يوم إغلاق الجيم
+        // حصص محتسبة فقط: دفع/سحب/أرجل خارج التواريخ المعلَّمة مقفلة
         workoutDays: [...new Set(logs
           .filter((l) => ["push", "pull", "legs"].includes(l.splitDay)
-            && (settings.gymClosedWeekday == null || weekdayOf(l.date) !== settings.gymClosedWeekday))
+            && !closedDates.includes(l.date))
           .map((l) => l.date))].sort(),
+        gymClosedDates: closedDates,
         settings,
       };
     },
@@ -1057,7 +1078,6 @@ export const Actions = {
         burnSource: current.burnSource,
         rotationNext: current.rotationNext,
         targetWeightKg: current.targetWeightKg,
-        gymClosedWeekday: current.gymClosedWeekday,
       };
       await db.insert(schema.settings).values(values)
         .onConflictDoUpdate({ target: schema.settings.userKey, set: values });
@@ -1222,18 +1242,22 @@ export const Actions = {
     },
   }),
 
-  setGymClosedWeekday: defineAction({
-    description: "يحدد يوم إغلاق الجيم/الإجازة الأسبوعي (0=الأحد … 6=السبت، أو null لتعطيله)؛ لا تُحتسب حصته ولا يتقدم التدوير بسببه.",
-    request: z.object({ weekday: z.number().int().min(0).max(6).nullable() }),
-    response: z.object({ ok: z.boolean(), gymClosedWeekday: z.number().nullable() }),
+  setGymClosedDay: defineAction({
+    description: "يعلّم تاريخًا مفردًا أن الجيم مقفل فيه أو يلغي التعليم؛ لا يتكرر أسبوعيًا، ولا تُحتسب حصة ذلك التاريخ ولا يتقدم التدوير بسببه.",
+    request: z.object({ date: dateStr, closed: z.boolean() }),
+    response: z.object({ ok: z.boolean(), date: z.string(), closed: z.boolean() }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
-      const current = await loadSettings(ctx);
-      const values = { userKey: uid(ctx), ...current, onboarded: current.onboarded ? 1 : 0, gymClosedWeekday: args.weekday };
-      await db.insert(schema.settings).values(values)
-        .onConflictDoUpdate({ target: schema.settings.userKey, set: { gymClosedWeekday: args.weekday } });
+      if (args.closed) {
+        await db.insert(schema.gymClosedDays)
+          .values({ userKey: uid(ctx), date: args.date })
+          .onConflictDoNothing();
+      } else {
+        await db.delete(schema.gymClosedDays)
+          .where(and(eq(schema.gymClosedDays.userKey, uid(ctx)), eq(schema.gymClosedDays.date, args.date)));
+      }
       ctx.invalidateQueries();
-      return { ok: true, gymClosedWeekday: args.weekday };
+      return { ok: true, date: args.date, closed: args.closed };
     },
   }),
 

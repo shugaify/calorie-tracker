@@ -21,9 +21,16 @@ export const settings = sqliteTable("settings", {
   burnSource: text("burn_source").notNull().default("auto"),
   rotationNext: text("rotation_next").notNull().default("push"),
   targetWeightKg: real("target_weight_kg"),
-  // يوم إغلاق الجيم/الإجازة الأسبوعي (0=الأحد … 5=الجمعة)؛ null = لا يوم إغلاق
-  gymClosedWeekday: integer("gym_closed_weekday").default(5),
+  // عمود قديم لم يعد يُستخدم (يبقى افتراضيه لأن العمود NOT NULL في القاعدة):
+  // لا إغلاق أسبوعي افتراضيًا، والإغلاق الآن لتاريخ مفرد في gym_closed_days.
+  gymClosedWeekday: integer("gym_closed_weekday").notNull().default(5),
 });
+
+// تواريخ علّمها المستخدم بنفسه «الجيم مقفل» — لهذا التاريخ فقط، لا تتكرر أسبوعيًا
+export const gymClosedDays = sqliteTable("gym_closed_days", {
+  userKey: userKey(),
+  date: text("date").notNull(),
+}, (t) => [primaryKey({ columns: [t.userKey, t.date] })]);
 
 export const dayTypes = sqliteTable("day_types", {
   userKey: userKey(),

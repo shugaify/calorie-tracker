@@ -228,9 +228,10 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
   const workout = useQuery({ queryKey: ["workout", selectedDate], queryFn: () => api.getWorkout({ date: selectedDate }) });
   const splitDays = (workout.data?.splitDays === 3 || workout.data?.splitDays === 5 ? workout.data.splitDays : 4) as 3 | 4 | 5;
   const weekday = new Date(`${selectedDate}T00:00:00`).getDay();
-  // يوم إغلاق الجيم/الإجازة: الجمعة افتراضيًا، ويختاره المستخدم من الإعداد بالأسفل
-  const gymClosedWeekday = workout.data ? workout.data.gymClosedWeekday : 5;
-  const gymClosedToday = gymClosedWeekday != null && weekday === gymClosedWeekday;
+  // لا إغلاق أسبوعي افتراضيًا — الجمعة يوم عادي؛ الإغلاق تعليم اختياري
+  // لتاريخ مفرد يضعه المستخدم لهذا اليوم فقط ويُلغيه متى شاء.
+  const gymClosedDates = workout.data?.gymClosedDates ?? [];
+  const gymClosedToday = workout.data?.gymClosed ?? false;
   const rotationNext = workout.data?.rotationNext ?? "push";
   const loggedSplit = workout.data?.logs[0]?.splitDay ?? null;
   const [selectedKey, setSelectedKey] = useState<string | null>(initialKey ?? null);
@@ -263,15 +264,15 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
     void queryClient.invalidateQueries({ queryKey: ["day"] });
   };
   const setGymClosed = useMutation({
-    mutationFn: (weekdayChoice: number | null) => api.setGymClosedWeekday({ weekday: weekdayChoice }),
+    mutationFn: (closed: boolean) => api.setGymClosedDay({ date: selectedDate, closed }),
     onSuccess: (r) => {
       invalidate();
       void queryClient.invalidateQueries({ queryKey: ["coach"] });
-      onNotice(r.gymClosedWeekday == null
-        ? "أُلغي يوم إغلاق الجيم؛ كل الأيام متاحة للتمرين."
-        : `صار ${WEEKDAY_LABELS[r.gymClosedWeekday]} يوم إغلاق الجيم/الإجازة: يُعلَّم في الجدول، ولا تُحتسب حصته، ولا يتقدم التدوير بسببه.`);
+      onNotice(r.closed
+        ? `علّمت ${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))} فقط أن الجيم مقفل؛ لا يتكرر أسبوعيًا، ولا تُحتسب حصته، ولا يتقدم التدوير بسببه.`
+        : `أُلغي إغلاق الجيم يوم ${WEEKDAY_LABELS[weekday]}؛ اليوم عادي وقابل للتمرين كاملًا.`);
     },
-    onError: () => onNotice("تعذّر حفظ يوم إغلاق الجيم."),
+    onError: () => onNotice("تعذّر حفظ حالة إغلاق الجيم لهذا التاريخ."),
   });
   const chooseDayKind = useMutation({
     mutationFn: (kind: "training" | "rest") => api.setDayKind({ date: selectedDate, kind }),
@@ -443,13 +444,13 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
     const logged = (workout.data?.weekSessions ?? []).find((w) => w.date === key)?.splitDay ?? null;
     return {
       key, weekday: i, dayNum: Number(key.slice(8)),
-      closed: gymClosedWeekday != null && i === gymClosedWeekday,
+      closed: gymClosedDates.includes(key),
       logged, isToday: key === todayKey, isSelected: key === selectedDate,
     };
   });
   const countedThisWeek = (workout.data?.weekSessions ?? []).filter((w) =>
     ["push", "pull", "legs"].includes(w.splitDay)
-    && (gymClosedWeekday == null || new Date(`${w.date}T00:00:00`).getDay() !== gymClosedWeekday)).length;
+    && !gymClosedDates.includes(w.date)).length;
   // الحجم الحي: وزن × تكرارات من المدخلات الحالية قبل الحفظ
   const liveVolumeOf = (name: string) =>
     (inputs[name] ?? []).reduce((sum, s) => sum + setVolume(s.weight ? Number(s.weight) : null, s.reps ? Number(s.reps) : null), 0);
@@ -515,10 +516,6 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
   return (
     <div className="pt-4">
       <h2 className="text-lg font-bold">تمريني — Push · Pull · Legs</h2>
-      <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
-        اختر أي يوم من الأسبوع، واختر حصته بنفسك: دفع أو سحب أو أرجل أو منزلي خفيف أو راحة.
-        التدوير مستمر بالتتابع ولا يرتبط بيوم أسبوع ثابت، و«راحة» اقتراح وخيار لا قفل.
-      </p>
 
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className="text-sm font-bold">هدف حصص الأسبوع (توزيعها بيدك)</span>
@@ -546,7 +543,7 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
           {weekDays.map((d) => (
             <button key={d.key} type="button" onClick={() => selectDate(d.key)}
               aria-pressed={d.isSelected}
-              aria-label={`${WEEKDAY_LABELS[d.weekday]} ${d.dayNum}${d.isToday ? " (اليوم)" : ""}${d.closed ? ": إجازة والجيم مقفل" : ""}${d.logged ? `: مسجلة حصة ${SPLIT_DAYS[d.logged]?.label ?? d.logged}` : ": اختر حصته بنفسك"}`}
+              aria-label={`${WEEKDAY_LABELS[d.weekday]} ${d.dayNum}${d.isToday ? " (اليوم)" : ""}${d.closed ? ": الجيم مقفل في هذا التاريخ فقط" : ""}${d.logged ? `: مسجلة حصة ${SPLIT_DAYS[d.logged]?.label ?? d.logged}` : ": اختر حصته بنفسك"}`}
               className={`rounded-xl px-0.5 py-2 ${d.isSelected ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]" : d.closed ? "bg-[var(--accent-soft)] text-[var(--warn)]" : "bg-[var(--surface)]"} ${d.isToday && !d.isSelected ? "ring-2 ring-[var(--accent)]" : ""}`}>
               <span className="block whitespace-nowrap text-[10px] font-semibold leading-4">{WEEKDAY_SHORT[d.weekday]}</span>
               <span className="block text-sm font-bold leading-5">{d.dayNum}</span>
@@ -564,7 +561,7 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
 
       <p className="mt-2 text-center text-sm leading-6 text-[var(--dim)]" role="status">
         {gymClosedToday
-          ? `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: إجازة والجيم مقفل — لا تُحتسب حصته ولا يتقدم التدوير، وحصة ${SPLIT_DAYS[rotationNext]?.label} تبقى هي التالية. اختر منزليًا خفيفًا أو راحة أو تمرينًا كاملًا إن توفر مكان آخر.`
+          ? `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: علّمته مقفلًا لهذا التاريخ فقط — لا تُحتسب حصته ولا يتقدم التدوير، وحصة ${SPLIT_DAYS[rotationNext]?.label} تبقى هي التالية. اختر منزليًا خفيفًا أو راحة أو تمرينًا كاملًا إن توفر مكان آخر، أو ألغِ الإغلاق بالأسفل.`
           : loggedSplit
             ? `${WEEKDAY_LABELS[weekday]}: مسجلة حصة ${SPLIT_DAYS[loggedSplit]?.label} — وتقدر تبدّلها لأي حصة أخرى من الأسفل.`
             : `${WEEKDAY_LABELS[weekday]} ${Number(selectedDate.slice(8))}: لا حصة مفروضة عليك. التالية في الدورة ${SPLIT_DAYS[rotationNext]?.label} كاقتراح، واختر أنت حصة هذا اليوم أو راحته.`}
@@ -592,30 +589,26 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
 
       <SportActivityCard date={selectedDate} workout={workout.data} onNotice={onNotice} invalidate={invalidate} />
 
-      <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-3 shadow-sm" aria-label="يوم إغلاق الجيم أو الإجازة">
+      <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-3 shadow-sm" aria-label="إغلاق الجيم لهذا التاريخ فقط">
         <h3 className="flex items-center gap-2 text-sm font-bold">
-          <Lock size={16} className="text-[var(--accent)]" /> يوم إغلاق الجيم / إجازة
+          <Lock size={16} className="text-[var(--accent)]" /> الجيم مقفل في هذا اليوم؟
         </h3>
         <p className="mt-1 text-xs leading-5 text-[var(--dim)]">
-          الجمعة افتراضيًا وقابل للتغيير. يُعلَّم في الجدول، ولا تُحتسب حصته، ولا يتقدم التدوير بسببه —
-          ويبقى اليوم نفسه قابلًا للاختيار: منزلي خفيف أو راحة أو تمرين كامل إن توفر مكان آخر.
+          لا إغلاق أسبوعي افتراضيًا — الجمعة كغيرها يوم عادي قابل للتمرين كاملًا.
+          إن كان الجيم مقفلًا فعلًا يوم {WEEKDAY_LABELS[weekday]} {Number(selectedDate.slice(8))} فعلّم هذا التاريخ فقط؛
+          لا يتكرر أسبوعيًا، ولا تُحتسب حصته، ولا يتقدم التدوير بسببه، ويمكنك إلغاء التعليم متى شئت.
         </p>
-        <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="اختيار يوم إغلاق الجيم">
-          {WEEKDAY_LABELS.map((label, i) => (
-            <button key={label} type="button" aria-pressed={gymClosedWeekday === i}
-              aria-label={`جعل ${label} يوم إغلاق الجيم`}
-              onClick={() => setGymClosed.mutate(i)}
-              className={`rounded-full px-3 py-2 text-sm font-semibold ${gymClosedWeekday === i ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
-              {label}
-            </button>
-          ))}
-          <button type="button" aria-pressed={gymClosedWeekday == null}
-            aria-label="لا يوجد يوم إغلاق للجيم"
-            onClick={() => setGymClosed.mutate(null)}
-            className={`rounded-full px-3 py-2 text-sm font-semibold ${gymClosedWeekday == null ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
-            لا يوجد
-          </button>
-        </div>
+        <button type="button" disabled={setGymClosed.isPending} aria-pressed={gymClosedToday}
+          aria-label={gymClosedToday
+            ? `إلغاء إغلاق الجيم يوم ${WEEKDAY_LABELS[weekday]}`
+            : `تعليم الجيم مقفل يوم ${WEEKDAY_LABELS[weekday]} لهذا التاريخ فقط`}
+          onClick={() => setGymClosed.mutate(!gymClosedToday)}
+          className={`mt-2 flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-bold disabled:opacity-50 ${gymClosedToday ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
+          <Lock size={15} />
+          {gymClosedToday
+            ? `إلغاء الإغلاق — الجيم مفتوح يوم ${WEEKDAY_LABELS[weekday]}`
+            : `الجيم مقفل يوم ${WEEKDAY_LABELS[weekday]} (لهذا التاريخ فقط)`}
+        </button>
       </section>
 
       {activeKey === "rest" ? (
