@@ -1006,6 +1006,35 @@ function ProfileForm({ settings, onNotice, invalidate }: {
     </div>
   );
 
+  const ageN = Number(age), heightN = Number(heightCm), weightN = Number(weightKg);
+  const heightOk = heightN >= 100 && heightN <= 230;
+  const weightOk = weightN >= 30 && weightN <= 300;
+  const ageOk = ageN >= 10 && ageN <= 100;
+  const bmi = heightOk && weightOk ? weightN / ((heightN / 100) ** 2) : null;
+  const bmiClass = bmi == null ? null
+    : bmi < 18.5 ? { label: "نحافة", color: "var(--warn)" }
+    : bmi < 25 ? { label: "طبيعي", color: "var(--good)" }
+    : bmi < 30 ? { label: "زيادة وزن", color: "var(--warn)" }
+    : bmi < 35 ? { label: "سمنة أولى", color: "var(--danger)" }
+    : bmi < 40 ? { label: "سمنة ثانية", color: "var(--danger)" }
+    : { label: "سمنة ثالثة", color: "var(--danger)" };
+  const healthyRange = heightOk
+    ? { low: Math.round(18.5 * ((heightN / 100) ** 2)), high: Math.round(24.9 * ((heightN / 100) ** 2)) }
+    : null;
+  const maintenance = ageOk && heightOk && weightOk && sex && activity
+    ? (10 * weightN + 6.25 * heightN - 5 * ageN + (sex === "male" ? 5 : -161))
+      * { sedentary: 1.2, light: 1.375, moderate: 1.55, high: 1.725 }[activity]
+    : null;
+  const goalKcal = maintenance != null && goal
+    ? Math.max(1200, Math.round((maintenance + (goal === "lose" ? -500 : goal === "gain" ? 300 : 0)) / 10) * 10)
+    : null;
+  const resultCell = (label: string, value: string) => (
+    <div className="py-1.5">
+      <div className="text-[11px] text-[var(--dim)]">{label}</div>
+      <div className="whitespace-nowrap text-sm font-extrabold">{value}</div>
+    </div>
+  );
+
   return (
     <form className="mt-4 space-y-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm"
       onSubmit={(e) => {
@@ -1019,20 +1048,45 @@ function ProfileForm({ settings, onNotice, invalidate }: {
         {numField("الطول (سم)", heightCm, setHeightCm, FIELDS.saveProfile.heightCm, "")}
         {numField("الوزن (كجم)", weightKg, setWeightKg, FIELDS.saveProfile.weightKg, "")}
       </div>
-      {choice("الجنس", sex, setSex, [
-        { v: "male", label: "ذكر" }, { v: "female", label: "أنثى" },
-      ])}
-      {choice("النشاط اليومي", activity, setActivity, [
-        { v: "sedentary", label: "خامل" },
-        { v: "light", label: "خفيف" },
-        { v: "moderate", label: "متوسط" },
-        { v: "high", label: "عالٍ" },
-      ])}
-      {choice("الهدف", goal, setGoal, [
-        { v: "lose", label: "خفض الوزن" },
-        { v: "maintain", label: "الثبات" },
-        { v: "gain", label: "بناء عضل" },
-      ])}
+      <div className="grid grid-cols-2 items-start gap-3">
+        <div className="space-y-4">
+          {choice("الجنس", sex, setSex, [
+            { v: "male", label: "ذكر" }, { v: "female", label: "أنثى" },
+          ])}
+          {choice("النشاط اليومي", activity, setActivity, [
+            { v: "sedentary", label: "خامل" },
+            { v: "light", label: "خفيف" },
+            { v: "moderate", label: "متوسط" },
+            { v: "high", label: "عالٍ" },
+          ])}
+          {choice("الهدف", goal, setGoal, [
+            { v: "lose", label: "خفض الوزن" },
+            { v: "maintain", label: "الثبات" },
+            { v: "gain", label: "بناء عضل" },
+          ])}
+        </div>
+        <div className="rounded-2xl bg-[var(--surface2)] p-3" aria-label="نتيجتك" aria-live="polite">
+          <div className="text-xs text-[var(--dim)]">مؤشر الكتلة</div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <span className="text-3xl font-extrabold leading-none">
+              {bmi != null ? bmi.toFixed(1) : "—"}
+            </span>
+            {bmiClass && (
+              <span className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                style={{ color: bmiClass.color, background: "var(--surface)" }}>
+                {bmiClass.label}
+              </span>
+            )}
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-x-2 border-t border-[var(--border)]">
+            {resultCell("الثبات", maintenance != null ? fmt(Math.round(maintenance / 10) * 10) : "—")}
+            {resultCell("هدفك", goalKcal != null ? fmt(goalKcal) : "—")}
+            {resultCell("يوم التمرين", goalKcal != null ? fmt(goalKcal + 200) : "—")}
+            {resultCell("الصحي (كجم)", healthyRange ? `${healthyRange.low}–${healthyRange.high}` : "—")}
+          </div>
+          <div className="text-[11px] text-[var(--dim)]">سعرة / يوم</div>
+        </div>
+      </div>
       {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
       <button type="submit" disabled={save.isPending}
         className="w-full rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
