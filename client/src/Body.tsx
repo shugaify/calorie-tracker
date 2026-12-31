@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ruler, Trash2, TrendingDown, TrendingUp, Minus, X } from "lucide-react";
+import { Ruler, Trash2, TrendingDown, TrendingUp, Minus, X, Pencil, Check } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
@@ -84,6 +84,16 @@ const MEASURE_GUIDE: Record<string, { place: string; posture: string; tape: stri
 function todayKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// قبول الأرقام العربية (٤١٫٥) والفارسية وفاصلة عشرية، لا الغربية فقط
+function parseDecimal(raw: string): number {
+  const normalized = raw
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٫,]/g, ".")
+    .trim();
+  return normalized === "" ? Number.NaN : Number(normalized);
 }
 
 function fmtDate(key: string): string {
@@ -221,6 +231,123 @@ function DiffBadge({ diff, unit }: { diff: number; unit: string }) {
   );
 }
 
+interface HistoryItem { id: number; valueCm: number; date: string }
+
+// سجل قياسات جزء واحد: تاريخ وقيمة لكل قياس، مع تعديل القيمة وحذف بتأكيد.
+function MeasurementHistory({ label, history, busy, onDelete, onUpdate }: {
+  label: string;
+  history: HistoryItem[];
+  busy: boolean;
+  onDelete: (id: number) => Promise<unknown>;
+  onUpdate: (id: number, valueCm: number) => Promise<unknown>;
+}) {
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const rows = [...history].reverse();
+
+  return (
+    <section aria-label={`سجل قياسات ${label}`}>
+      <h4 className="font-bold">سجل قياسات {label}</h4>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-sm text-[var(--dim)]">لا قياسات مسجلة لهذا الجزء بعد.</p>
+      ) : (
+        <ul className="mt-1 max-h-64 divide-y divide-[var(--border)] overflow-y-auto">
+          {rows.map((h, idx) => {
+            const older = rows[idx + 1];
+            if (confirmId === h.id) {
+              return (
+                <li key={h.id} className="py-3">
+                  <p className="text-sm font-semibold">
+                    حذف قياس {h.valueCm} سم بتاريخ {fmtDate(h.date)} نهائيًا؟
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" disabled={busy}
+                      aria-label={`تأكيد حذف قياس ${label} ${h.valueCm} سم بتاريخ ${fmtDate(h.date)}`}
+                      onClick={() => { void onDelete(h.id).then(() => setConfirmId(null)).catch(() => undefined); }}
+                      className="flex items-center gap-1.5 rounded-full bg-[var(--danger)] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                      <Trash2 size={15} /> نعم، احذف
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => setConfirmId(null)}
+                      aria-label="التراجع عن حذف القياس"
+                      className="rounded-full bg-[var(--surface2)] px-4 py-2 text-sm font-bold disabled:opacity-50">
+                      تراجع
+                    </button>
+                  </div>
+                </li>
+              );
+            }
+            if (editingId === h.id) {
+              return (
+                <li key={h.id} className="py-3">
+                  <p className="text-sm text-[var(--dim)]">تعديل قياس {fmtDate(h.date)} — القيمة الحالية {h.valueCm} سم</p>
+                  <form className="mt-2 flex items-center gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const n = parseDecimal(editValue);
+                      if (!editValue || Number.isNaN(n) || n < 5 || n > 300) {
+                        setError("أدخل قياسًا صحيحًا بالسنتيمتر (5–300).");
+                        return;
+                      }
+                      setError("");
+                      void onUpdate(h.id, n).then(() => setEditingId(null)).catch(() => undefined);
+                    }}>
+                    <label className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
+                      <input {...FIELDS.updateBodyMeasurement.valueCm} type="text" autoFocus
+                        aria-label={`القيمة الجديدة لقياس ${label} بالسنتيمتر`} inputMode="decimal" step="0.1"
+                        value={editValue} onChange={(e) => setEditValue(e.target.value)}
+                        className="min-w-0 flex-1 rounded-xl border-2 border-[var(--accent)] bg-[var(--surface2)] px-3 py-2 text-center text-lg font-extrabold" />
+                      سم
+                    </label>
+                    <button type="submit" disabled={busy}
+                      aria-label={`حفظ تعديل قياس ${label} بتاريخ ${fmtDate(h.date)}`}
+                      className="flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-bold text-[var(--on-accent)] disabled:opacity-50">
+                      <Check size={15} /> حفظ
+                    </button>
+                    <button type="button" disabled={busy}
+                      aria-label="إلغاء تعديل القياس"
+                      onClick={() => { setEditingId(null); setError(""); }}
+                      className="rounded-full bg-[var(--surface2)] px-4 py-2 text-sm font-bold disabled:opacity-50">
+                      إلغاء
+                    </button>
+                  </form>
+                  {error && <p role="alert" className="mt-2 text-sm font-semibold text-[var(--danger)]">{error}</p>}
+                </li>
+              );
+            }
+            return (
+              <li key={h.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+                <span className="text-sm text-[var(--dim)]">{fmtDate(h.date)}</span>
+                <span className="font-extrabold">{h.valueCm} سم</span>
+                {older && (
+                  <span className={`text-xs font-bold ${h.valueCm > older.valueCm ? "text-[var(--warn)]" : h.valueCm < older.valueCm ? "text-[var(--good)]" : "text-[var(--dim)]"}`}>
+                    {h.valueCm > older.valueCm ? "+" : ""}{(h.valueCm - older.valueCm).toFixed(1)}
+                  </span>
+                )}
+                <span className="ms-auto flex gap-2">
+                  <button type="button" disabled={busy}
+                    aria-label={`تعديل قياس ${label} ${h.valueCm} سم بتاريخ ${fmtDate(h.date)}`}
+                    onClick={() => { setEditingId(h.id); setEditValue(String(h.valueCm)); setConfirmId(null); setError(""); }}
+                    className="flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3.5 py-1.5 text-sm font-bold text-[var(--accent)] disabled:opacity-50">
+                    <Pencil size={14} /> تعديل
+                  </button>
+                  <button type="button" disabled={busy}
+                    aria-label={`حذف قياس ${label} ${h.valueCm} سم بتاريخ ${fmtDate(h.date)}`}
+                    onClick={() => { setConfirmId(h.id); setEditingId(null); setError(""); }}
+                    className="flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3.5 py-1.5 text-sm font-bold text-[var(--danger)] disabled:opacity-50">
+                    <Trash2 size={14} /> حذف
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
   const queryClient = useQueryClient();
   const [view, setView] = useState<"front" | "back">("front");
@@ -254,19 +381,24 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
   };
 
   const add = useMutation({
-    mutationFn: () => api.addBodyMeasurement({ part: selected, valueCm: Number(value), date }),
+    mutationFn: () => api.addBodyMeasurement({ part: selected, valueCm: parseDecimal(value), date }),
     onSuccess: () => { invalidate(); setValue(""); setEntryOpen(false); onNotice("سُجّل القياس."); },
-    onError: () => setError("تعذّر حفظ القياس، تحقق من القيمة والتاريخ."),
+    onError: () => setError("تعذّر حفظ القياس الآن. تحقق من الاتصال واضغط «احفظ» مرة أخرى؛ لم يُحفظ شيء بعد."),
   });
   const remove = useMutation({
     mutationFn: (id: number) => api.deleteBodyMeasurement({ id }),
-    onSuccess: invalidate,
+    onSuccess: () => { invalidate(); onNotice("حُذف القياس، وتحدّث قبل/بعد والجدول."); },
     onError: () => onNotice("تعذّر حذف القياس."),
   });
+  const update = useMutation({
+    mutationFn: (v: { id: number; valueCm: number }) => api.updateBodyMeasurement(v),
+    onSuccess: () => { invalidate(); onNotice("عُدّل القياس، وتحدّث قبل/بعد والجدول."); },
+    onError: () => onNotice("تعذّر تعديل القياس."),
+  });
   const addWeight = useMutation({
-    mutationFn: () => api.addMeasurement({ date, weightKg: Number(weight), waistCm: null }),
+    mutationFn: () => api.addMeasurement({ date, weightKg: parseDecimal(weight), waistCm: null }),
     onSuccess: () => { invalidate(); setWeight(""); setEntryOpen(false); onNotice("سُجّل الوزن، ويظهر في تبويب التقدم."); },
-    onError: () => setError("تعذّر حفظ الوزن."),
+    onError: () => setError("تعذّر حفظ الوزن الآن. تحقق من الاتصال وحاول مرة أخرى؛ لم يُحفظ شيء بعد."),
   });
 
   const def = PARTS.find((p) => p.key === selected) ?? PARTS[0]!;
@@ -283,9 +415,10 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
     setSelected(part);
     setEntryKind("part");
     setError("");
-    if (openEntry) setEntryOpen(true);
+    // تاريخ اليوم لحظة الفتح، لا تاريخ بقاء الصفحة مفتوحة منذ أمس
+    if (openEntry) { setDate(todayKey()); setEntryOpen(true); }
   };
-  const openWeightEntry = () => { setEntryKind("weight"); setError(""); setEntryOpen(true); };
+  const openWeightEntry = () => { setEntryKind("weight"); setError(""); setDate(todayKey()); setEntryOpen(true); };
   const closeEntry = () => { setEntryOpen(false); setValue(""); setError(""); };
 
   // تسميات خارج الجسم على الجانبين: كل تسمية في صفها وحدها،
@@ -427,7 +560,7 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
         </div>
         <p className="mt-2 text-center text-xs leading-5 text-[var(--dim)]">
           «قبل» يعرض القياس السابق و«بعد» آخر قياس، والخطوط الملونة الرفيعة على الجسم هي أماكن شريط القياس الصحيحة، والتسميات على الجانبين.
-          انقر أي نقطة أو أي حقل في الجدول تحت، وستفتح نافذة إدخال القياس الجديد. اليمين واليسار من جهة جسمك أنت.
+          انقر أي نقطة أو أي حقل في الجدول تحت، وستفتح نافذة القياس: منها تدخل قياسًا جديدًا وتعدّل أو تحذف أي قياس سابق. اليمين واليسار من جهة جسمك أنت.
         </p>
       </section>
 
@@ -512,30 +645,13 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
           <p className="mt-2 text-xs text-[var(--dim)]">قياس الخصر يظهر أيضًا في تبويب التقدم.</p>
         )}
 
-        {history.length > 0 && (
-          <ul className="mt-4 divide-y divide-[var(--border)]">
-            {[...history].reverse().map((h, idx, arr) => {
-              const older = arr[idx + 1];
-              return (
-                <li key={h.id} className="flex items-center justify-between gap-2 py-2.5">
-                  <span className="text-sm text-[var(--dim)]">{fmtDate(h.date)}</span>
-                  <span className="flex items-center gap-3">
-                    {older && (
-                      <span className={`text-xs font-bold ${h.valueCm > older.valueCm ? "text-[var(--warn)]" : h.valueCm < older.valueCm ? "text-[var(--good)]" : "text-[var(--dim)]"}`}>
-                        {h.valueCm > older.valueCm ? "+" : ""}{(h.valueCm - older.valueCm).toFixed(1)}
-                      </span>
-                    )}
-                    <span className="font-bold">{h.valueCm} سم</span>
-                    <button type="button" aria-label={`حذف قياس ${def.label} بتاريخ ${fmtDate(h.date)}`}
-                      onClick={() => remove.mutate(h.id)}
-                      className="rounded-full p-2 text-[var(--dim)]">
-                      <Trash2 size={16} />
-                    </button>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+        {history.length > 0 && !entryOpen && (
+          <div className="mt-4 border-t border-[var(--border)] pt-3">
+            <MeasurementHistory label={def.label} history={history}
+              busy={remove.isPending || update.isPending}
+              onDelete={(id) => remove.mutateAsync(id)}
+              onUpdate={(id, valueCm) => update.mutateAsync({ id, valueCm })} />
+          </div>
         )}
       </section>
 
@@ -554,7 +670,7 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
         <form className="mt-3 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            const n = Number(weight);
+            const n = parseDecimal(weight);
             if (!weight || Number.isNaN(n) || n < 30 || n > 300) {
               setError("أدخل وزنًا صحيحًا بالكيلوغرام (30–300).");
               return;
@@ -562,7 +678,7 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
             setError("");
             addWeight.mutate();
           }}>
-          <input {...FIELDS.addMeasurement.weightKg} aria-label="الوزن بالكيلوغرام" inputMode="decimal" step="0.1"
+          <input {...FIELDS.addMeasurement.weightKg} type="text" aria-label="الوزن بالكيلوغرام" inputMode="decimal" step="0.1"
             value={weight} placeholder="الوزن (كجم)" onChange={(e) => setWeight(e.target.value)}
             className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5 text-center font-bold" />
           <button type="submit" disabled={addWeight.isPending}
@@ -578,7 +694,7 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 sm:items-center" role="presentation"
           onClick={closeEntry}>
           <div role="dialog" aria-modal="true" aria-label={entryKind === "weight" ? "إدخال الوزن" : `إدخال قياس ${def.label}`}
-            className="w-full max-w-md rounded-3xl bg-[var(--surface)] p-5 pb-safe shadow-2xl"
+            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-[var(--surface)] p-5 pb-safe shadow-2xl"
             onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -614,11 +730,24 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
                 })}
               </div>
             )}
+            {entryKind === "part" && (
+              <div className="mt-4 border-t border-[var(--border)] pt-3">
+                <MeasurementHistory label={def.label} history={history}
+                  busy={remove.isPending || update.isPending}
+                  onDelete={(id) => remove.mutateAsync(id)}
+                  onUpdate={(id, valueCm) => update.mutateAsync({ id, valueCm })} />
+                <p className="mt-2 text-xs text-[var(--dim)]">كتبت قياسًا بالخطأ؟ عدّل قيمته أو احذفه من السجل، ويتحدث قبل/بعد والجدول فورًا.</p>
+              </div>
+            )}
             <form className="mt-4 space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+                  setError("اختر تاريخ القياس أولًا.");
+                  return;
+                }
                 if (entryKind === "weight") {
-                  const n = Number(weight);
+                  const n = parseDecimal(weight);
                   if (!weight || Number.isNaN(n) || n < 30 || n > 300) {
                     setError("أدخل وزنًا صحيحًا بالكيلوغرام (30–300).");
                     return;
@@ -627,7 +756,7 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
                   addWeight.mutate();
                   return;
                 }
-                const n = Number(value);
+                const n = parseDecimal(value);
                 if (!value || Number.isNaN(n) || n < 5 || n > 300) {
                   setError("أدخل قياسًا صحيحًا بالسنتيمتر (5–300).");
                   return;
@@ -638,13 +767,13 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
               <label className="block text-sm">
                 <span className="mb-1 block font-semibold text-[var(--dim)]">{entryKind === "weight" ? "الوزن بالكيلوغرام (كجم)" : "القياس بالسنتيمتر (سم)"}</span>
                 {entryKind === "weight" ? (
-                  <input {...FIELDS.addMeasurement.weightKg} autoFocus
+                  <input {...FIELDS.addMeasurement.weightKg} type="text" autoFocus
                     aria-label="الوزن بالكيلوغرام" inputMode="decimal" step="0.1"
                     value={weight} placeholder="مثال: 93"
                     onChange={(e) => setWeight(e.target.value)}
                     className="w-full rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface2)] px-4 py-4 text-center text-2xl font-extrabold" />
                 ) : (
-                  <input {...FIELDS.addBodyMeasurement.valueCm} autoFocus
+                  <input {...FIELDS.addBodyMeasurement.valueCm} type="text"
                     aria-label={`قياس ${def.label} بالسنتيمتر`} inputMode="decimal" step="0.1"
                     value={value} placeholder="مثال: 110"
                     onChange={(e) => setValue(e.target.value)}
@@ -653,9 +782,14 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block font-semibold text-[var(--dim)]">التاريخ</span>
-                <input aria-label="تاريخ القياس" type="date" value={date} max={todayKey()}
+                <input aria-label="تاريخ القياس" type="date" value={date}
                   onChange={(e) => setDate(e.target.value)}
                   className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface2)] px-4 py-3 text-center" />
+                {date > todayKey() && (
+                  <span className="mt-1 block text-xs text-[var(--dim)]">
+                    هذا التاريخ بعد تاريخ جهازك الحالي (اختلاف منطقة زمنية)، وسيُحفظ كما اخترته.
+                  </span>
+                )}
               </label>
               {error && <p role="alert" className="text-sm font-semibold text-[var(--danger)]">{error}</p>}
               <button type="submit" disabled={add.isPending || addWeight.isPending}
