@@ -1,5 +1,5 @@
 import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
-import { asc, desc, eq, gte, lte, and } from "drizzle-orm";
+import { asc, desc, eq, gte, lte, and, isNull } from "drizzle-orm";
 import * as schema from "./schema";
 import { CATALOG } from "./catalog";
 
@@ -499,14 +499,63 @@ export const Actions = {
     },
   }),
 
+  updateBodyMeasurement: defineAction({
+    description: "يعدّل قيمة قياس جزء جسم مسجل؛ تعديل قياس الخصر ينعكس أيضًا في تبويب التقدم.",
+    request: z.object({ id: z.number().int(), valueCm: z.number().min(5).max(300) }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const [row] = await db.select().from(schema.bodyMeasurements)
+        .where(and(eq(schema.bodyMeasurements.id, args.id), eq(schema.bodyMeasurements.userKey, uid(ctx))));
+      if (!row) return { ok: false };
+      await db.update(schema.bodyMeasurements)
+        .set({ valueCm: args.valueCm })
+        .where(and(eq(schema.bodyMeasurements.id, args.id), eq(schema.bodyMeasurements.userKey, uid(ctx))));
+      if (row.part === "waist") {
+        // تحديث صف الخصر المنعكس في التقدم (نفس التاريخ والقيمة القديمة، بلا وزن)
+        const [mirror] = await db.select().from(schema.measurements)
+          .where(and(
+            eq(schema.measurements.userKey, uid(ctx)),
+            eq(schema.measurements.date, row.date),
+            eq(schema.measurements.waistCm, row.valueCm),
+            isNull(schema.measurements.weightKg),
+          ))
+          .orderBy(desc(schema.measurements.id));
+        if (mirror) {
+          await db.update(schema.measurements)
+            .set({ waistCm: args.valueCm })
+            .where(eq(schema.measurements.id, mirror.id));
+        }
+      }
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
   deleteBodyMeasurement: defineAction({
-    description: "يحذف قياس جزء جسم مسجلًا.",
+    description: "يحذف قياس جزء جسم مسجلًا؛ حذف قياس الخصر ينعكس أيضًا في تبويب التقدم.",
     request: z.object({ id: z.number().int() }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
+      const [row] = await db.select().from(schema.bodyMeasurements)
+        .where(and(eq(schema.bodyMeasurements.id, args.id), eq(schema.bodyMeasurements.userKey, uid(ctx))));
+      if (!row) return { ok: false };
       await db.delete(schema.bodyMeasurements)
         .where(and(eq(schema.bodyMeasurements.id, args.id), eq(schema.bodyMeasurements.userKey, uid(ctx))));
+      if (row.part === "waist") {
+        const [mirror] = await db.select().from(schema.measurements)
+          .where(and(
+            eq(schema.measurements.userKey, uid(ctx)),
+            eq(schema.measurements.date, row.date),
+            eq(schema.measurements.waistCm, row.valueCm),
+            isNull(schema.measurements.weightKg),
+          ))
+          .orderBy(desc(schema.measurements.id));
+        if (mirror) {
+          await db.delete(schema.measurements).where(eq(schema.measurements.id, mirror.id));
+        }
+      }
       ctx.invalidateQueries();
       return { ok: true };
     },
