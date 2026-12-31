@@ -264,9 +264,20 @@ export function App() {
                     أكلت <b className="text-[var(--text)]">{fmt(t.kcal)}</b> من {fmt(calorieGoal)} سعرة
                     {remaining < 0 && <span className="text-[var(--warn)]"> · تجاوزت الهدف بـ{fmt(-remaining)}</span>}
                   </p>
-                  {data.burnedKcal > 0 && (
+                  {(data.burnedKcal > 0 || data.sportBurnedKcal > 0) && (
                     <p className="mt-1 text-center text-sm text-[var(--dim)]">
-                      🔥 المحروق بالتمرين تقديريًا {fmt(data.burnedKcal)} سعرة · الصافي {fmt(t.kcal - data.burnedKcal)} سعرة
+                      🔥 المحروق بالتمرين والرياضة تقديريًا {fmt(data.burnedKcal)} سعرة · الصافي {fmt(t.kcal - data.burnedKcal)} سعرة
+                      {data.sportActivities.length > 0 && (
+                        <span className="block text-xs">
+                          نشاطك الرياضي: {data.sportActivities.map((a) => `${a.name} ${fmt(a.durationMin)} دقيقة ≈ ${fmt(a.burnedKcal)}`).join(" · ")}
+                        </span>
+                      )}
+                      {data.sportBurnedKcal > 0 && data.watchBurnedKcal > 0
+                        && settings?.burnSource !== "devices" && (
+                        <span className="block text-xs text-[var(--warn)]">
+                          عندك استيراد ساعة اليوم ويشمل نشاطك الرياضي، فالمحروق المحتسب من الساعة وحدها منعًا للازدواج.
+                        </span>
+                      )}
                       <span className="block text-xs">المحروق لا يُضاف لهدف الأكل تلقائيًا</span>
                     </p>
                   )}

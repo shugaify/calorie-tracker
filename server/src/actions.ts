@@ -12,6 +12,28 @@ const bodyPart = z.enum([
   "thigh_r", "thigh_l", "calf_r", "calf_l",
 ]);
 
+// نشاط رياضي خارج الحديد: قيم MET مرجعية تقريبية لكل نشاط وشدة
+// (نطاقات Compendium of Physical Activities)، والمحروق = MET × وزن الجسم × الساعات.
+const sportActivityKey = z.enum(["football", "running", "swimming", "cycling", "walking", "other"]);
+const sportIntensity = z.enum(["light", "moderate", "vigorous"]);
+const SPORTS: Record<z.infer<typeof sportActivityKey>, { label: string; met: Record<z.infer<typeof sportIntensity>, number> }> = {
+  football: { label: "كرة قدم", met: { light: 5, moderate: 7, vigorous: 10 } },
+  running: { label: "جري", met: { light: 6, moderate: 9.8, vigorous: 11.5 } },
+  swimming: { label: "سباحة", met: { light: 5.8, moderate: 8.3, vigorous: 9.8 } },
+  cycling: { label: "دراجة", met: { light: 4, moderate: 6.8, vigorous: 10 } },
+  walking: { label: "مشي", met: { light: 2.8, moderate: 3.5, vigorous: 4.3 } },
+  other: { label: "نشاط آخر", met: { light: 3, moderate: 5, vigorous: 7 } },
+};
+const sportRow = z.object({
+  id: z.number(),
+  activity: z.string(),
+  name: z.string(),
+  durationMin: z.number(),
+  intensity: z.string(),
+  met: z.number(),
+  burnedKcal: z.number(),
+});
+
 const nutrients = {
   kcal100: z.number().min(0).max(1000),
   protein100: z.number().min(0).max(100),
@@ -39,6 +61,25 @@ const settingsSchema = z.object({
   rotationNext: z.string(),
   targetWeightKg: z.number().nullable(),
   gymClosedWeekday: z.number().nullable(),
+});
+
+const planExercise = z.object({
+  name: z.string().trim().min(1).max(80),
+  english: z.string().max(80),
+  muscle: z.string().trim().min(1).max(60),
+  sets: z.number().int().min(1).max(10),
+  reps: z.string().trim().min(1).max(30),
+  restSec: z.number().int().min(0).max(600),
+  tip: z.string().max(200).nullable(),
+  optional: z.boolean(),
+});
+const workoutLogRow = z.object({
+  date: dateStr,
+  splitDay: z.string().min(1).max(20),
+  exercise: z.string().min(1).max(80),
+  setIndex: z.number().int().min(0).max(20),
+  weightKg: z.number().min(0).max(500).nullable(),
+  reps: z.number().int().min(0).max(200).nullable(),
 });
 
 // يوم الأسبوع من مفتاح تاريخ YYYY-MM-DD (0=الأحد … 5=الجمعة)
@@ -115,24 +156,31 @@ export const Actions = {
       burnedKcal: z.number(),
       deviceBurnedKcal: z.number(),
       watchBurnedKcal: z.number(),
+      sportBurnedKcal: z.number(),
+      sportActivities: z.array(sportRow),
     }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
-      const [settings, kinds, entries, water, burns, watch] = await Promise.all([
+      const [settings, kinds, entries, water, burns, watch, sports] = await Promise.all([
         loadSettings(ctx),
         db.select().from(schema.dayTypes).where(and(eq(schema.dayTypes.userKey, uid(ctx)), eq(schema.dayTypes.date, args.date))),
         db.select().from(schema.foodEntries).where(and(eq(schema.foodEntries.userKey, uid(ctx)), eq(schema.foodEntries.date, args.date))).orderBy(asc(schema.foodEntries.id)),
         db.select().from(schema.waterEntries).where(and(eq(schema.waterEntries.userKey, uid(ctx)), eq(schema.waterEntries.date, args.date))),
         db.select().from(schema.exerciseBurns).where(and(eq(schema.exerciseBurns.userKey, uid(ctx)), eq(schema.exerciseBurns.date, args.date))),
         db.select().from(schema.watchImports).where(and(eq(schema.watchImports.userKey, uid(ctx)), eq(schema.watchImports.date, args.date))),
+        db.select().from(schema.sportActivities).where(and(eq(schema.sportActivities.userKey, uid(ctx)), eq(schema.sportActivities.date, args.date))).orderBy(asc(schema.sportActivities.id)),
       ]);
       const deviceBurned = burns.reduce((sum, b) => sum + b.burnedKcal, 0);
+      const sportBurned = sports.reduce((sum, s) => sum + s.burnedKcal, 0);
       const watchBurned = watch.reduce((sum, w) => sum + w.activeKcal, 0);
+      // منع الازدواج: سعرات نشاط الساعة تشمل الرياضة والحديد معًا، فيُحتسب
+      // مصدر واحد فقط — إما الساعة وحدها أو (الأجهزة + الرياضة) يدويًا.
+      const manualBurned = deviceBurned + sportBurned;
+      // المصدر المعتمد يُحتسب إن وُجد، وإلا فالمصدر الآخر — مصدر واحد دائمًا،
+      // فلا يختفي محروق الرياضة لمجرد غياب استيراد ساعة ذلك اليوم.
       const effectiveBurned = settings.burnSource === "devices"
-        ? deviceBurned
-        : settings.burnSource === "watch"
-          ? watchBurned
-          : watchBurned > 0 ? watchBurned : deviceBurned;
+        ? (manualBurned > 0 ? manualBurned : watchBurned)
+        : (watchBurned > 0 ? watchBurned : manualBurned);
       return {
         settings,
         kind: kinds[0]?.kind ?? "training",
@@ -145,6 +193,12 @@ export const Actions = {
         burnedKcal: effectiveBurned,
         deviceBurnedKcal: deviceBurned,
         watchBurnedKcal: watchBurned,
+        sportBurnedKcal: sportBurned,
+        sportActivities: sports.map((s) => ({
+          id: s.id, activity: s.activity, name: s.name,
+          durationMin: s.durationMin, intensity: s.intensity,
+          met: s.met, burnedKcal: s.burnedKcal,
+        })),
       };
     },
   }),
@@ -541,6 +595,8 @@ export const Actions = {
       kind: z.enum(["training", "rest"]).nullable(),
       weekSessions: z.array(z.object({ date: z.string(), splitDay: z.string() })),
       lastMeasurementDate: z.string().nullable(),
+      plans: z.array(z.object({ splitDay: z.string(), exercises: z.array(planExercise) })),
+      sportActivities: z.array(sportRow),
     }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
@@ -550,7 +606,7 @@ export const Actions = {
       const weekEndDate = new Date(weekStartDate);
       weekEndDate.setUTCDate(weekEndDate.getUTCDate() + 6);
       const fmtKey = (d: Date) => d.toISOString().slice(0, 10);
-      const [settings, logs, habits, burns, watch, measurements, kinds, weekLogs] = await Promise.all([
+      const [settings, logs, habits, burns, watch, measurements, kinds, weekLogs, planRows, sports] = await Promise.all([
         loadSettings(ctx),
         db.select().from(schema.workoutLogs).where(and(eq(schema.workoutLogs.userKey, uid(ctx)), eq(schema.workoutLogs.date, args.date))),
         db.select().from(schema.dailyHabits).where(and(eq(schema.dailyHabits.userKey, uid(ctx)), eq(schema.dailyHabits.date, args.date))),
@@ -563,6 +619,8 @@ export const Actions = {
           gte(schema.workoutLogs.date, fmtKey(weekStartDate)),
           lte(schema.workoutLogs.date, fmtKey(weekEndDate)),
         )),
+        db.select().from(schema.exercisePlans).where(eq(schema.exercisePlans.userKey, uid(ctx))),
+        db.select().from(schema.sportActivities).where(and(eq(schema.sportActivities.userKey, uid(ctx)), eq(schema.sportActivities.date, args.date))).orderBy(asc(schema.sportActivities.id)),
       ]);
       const h = habits[0];
       return {
@@ -593,7 +651,93 @@ export const Actions = {
         weekSessions: [...new Map(weekLogs.map((l) => [l.date, { date: l.date, splitDay: l.splitDay }])).values()]
           .sort((a, b) => a.date.localeCompare(b.date)),
         lastMeasurementDate: measurements[0]?.date ?? null,
+        plans: planRows.flatMap((p) => {
+          try {
+            const parsed = z.array(planExercise).parse(JSON.parse(p.exercisesJson));
+            return parsed.length > 0 ? [{ splitDay: p.splitDay, exercises: parsed }] : [];
+          } catch {
+            return [];
+          }
+        }),
+        sportActivities: sports.map((s) => ({
+          id: s.id, activity: s.activity, name: s.name,
+          durationMin: s.durationMin, intensity: s.intensity,
+          met: s.met, burnedKcal: s.burnedKcal,
+        })),
       };
+    },
+  }),
+
+  getWorkoutHistory: defineAction({
+    description: "يجلب كل سجل التمرين التاريخي (أوزان وتكرارات كل مجموعة) لحساب الحجم والتدرج والأرقام القياسية والتصدير.",
+    request: z.object({}),
+    response: z.object({ logs: z.array(workoutLogRow) }),
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const rows = await db.select().from(schema.workoutLogs)
+        .where(eq(schema.workoutLogs.userKey, uid(ctx)))
+        .orderBy(asc(schema.workoutLogs.date), asc(schema.workoutLogs.exercise), asc(schema.workoutLogs.setIndex));
+      return {
+        logs: rows.map((l) => ({
+          date: l.date, splitDay: l.splitDay, exercise: l.exercise,
+          setIndex: l.setIndex, weightKg: l.weightKg, reps: l.reps,
+        })),
+      };
+    },
+  }),
+
+  saveExercisePlan: defineAction({
+    description: "يحفظ قائمة تمارين حصة بعد إضافة أو حذف أو إعادة ترتيب أو تبديل أولوية البريس.",
+    request: z.object({
+      splitDay: z.enum(["push", "pull", "legs", "home"]),
+      exercises: z.array(planExercise).min(1).max(20),
+    }),
+    response: z.object({ ok: z.boolean(), count: z.number() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const names = args.exercises.map((e) => e.name);
+      if (new Set(names).size !== names.length) throw new Error("أسماء التمارين مكررة في القائمة.");
+      const values = {
+        userKey: uid(ctx), splitDay: args.splitDay,
+        exercisesJson: JSON.stringify(args.exercises),
+      };
+      await db.insert(schema.exercisePlans).values(values)
+        .onConflictDoUpdate({
+          target: [schema.exercisePlans.userKey, schema.exercisePlans.splitDay],
+          set: { exercisesJson: values.exercisesJson },
+        });
+      ctx.invalidateQueries();
+      return { ok: true, count: args.exercises.length };
+    },
+  }),
+
+  importWorkoutBackup: defineAction({
+    description: "يستعيد نسخة احتياطية JSON لسجل التمرين وقوائم التمارين المخصصة، مستبدلًا السجل الحالي للمستخدم.",
+    request: z.object({
+      logs: z.array(workoutLogRow).max(5000),
+      plans: z.array(z.object({
+        splitDay: z.enum(["push", "pull", "legs", "home"]),
+        exercises: z.array(planExercise).min(1).max(20),
+      })).max(4),
+    }),
+    response: z.object({ restoredLogs: z.number(), restoredPlans: z.number() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const clean = args.logs.filter((l) => l.weightKg != null || l.reps != null);
+      await db.delete(schema.workoutLogs).where(eq(schema.workoutLogs.userKey, uid(ctx)));
+      for (let i = 0; i < clean.length; i += 200) {
+        await db.insert(schema.workoutLogs).values(
+          clean.slice(i, i + 200).map((l) => ({ userKey: uid(ctx), ...l })),
+        );
+      }
+      await db.delete(schema.exercisePlans).where(eq(schema.exercisePlans.userKey, uid(ctx)));
+      for (const p of args.plans) {
+        await db.insert(schema.exercisePlans).values({
+          userKey: uid(ctx), splitDay: p.splitDay, exercisesJson: JSON.stringify(p.exercises),
+        });
+      }
+      ctx.invalidateQueries();
+      return { restoredLogs: clean.length, restoredPlans: args.plans.length };
     },
   }),
 
@@ -927,6 +1071,68 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       await db.delete(schema.exerciseBurns)
         .where(and(eq(schema.exerciseBurns.id, args.id), eq(schema.exerciseBurns.userKey, uid(ctx))));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  logSportActivity: defineAction({
+    description: "يسجل نشاطًا رياضيًا خارج الحديد (كرة قدم، جري، سباحة، دراجة، مشي، أو آخر بالاسم) بمدته وشدته ويحسب محروقه بـMET مرجعي ووزن جسم المستخدم، ويجعل اليوم يوم تمرين دون احتسابه حصة PPL أو تقديم التدوير.",
+    request: z.object({
+      date: dateStr,
+      activity: sportActivityKey,
+      customName: z.string().trim().max(60).nullable(),
+      durationMin: z.number().min(1).max(600),
+      intensity: sportIntensity,
+    }),
+    response: z.object({
+      id: z.number(), name: z.string(), met: z.number(),
+      burnedKcal: z.number(), bodyWeightKg: z.number(),
+      watchConflict: z.boolean(), countedInBurn: z.boolean(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const sport = SPORTS[args.activity];
+      const name = args.activity === "other"
+        ? (args.customName?.trim() || sport.label)
+        : sport.label;
+      if (args.activity === "other" && !args.customName?.trim()) {
+        throw new Error("اكتب اسم النشاط الآخر أولًا.");
+      }
+      const settings = await loadSettings(ctx);
+      const bodyWeightKg = settings.weightKg ?? 70;
+      const met = sport.met[args.intensity];
+      const burnedKcal = Math.round(met * bodyWeightKg * (args.durationMin / 60));
+      const [row] = await db.insert(schema.sportActivities).values({
+        userKey: uid(ctx), date: args.date, activity: args.activity, name,
+        durationMin: args.durationMin, intensity: args.intensity, met, burnedKcal,
+      }).returning({ id: schema.sportActivities.id });
+      // نشاط رياضي حقيقي = يوم تمرين بهدف سعراته، لكنه ليس حصة حديد:
+      // لا يُحتسب في دورة PPL ولا يقدّم التدوير ولا يدخل حجم العضلات أو PR.
+      await db.insert(schema.dayTypes).values({ userKey: uid(ctx), date: args.date, kind: "training" })
+        .onConflictDoUpdate({ target: [schema.dayTypes.userKey, schema.dayTypes.date], set: { kind: "training" } });
+      const watch = await db.select().from(schema.watchImports)
+        .where(and(eq(schema.watchImports.userKey, uid(ctx)), eq(schema.watchImports.date, args.date)));
+      const watchConflict = watch.length > 0;
+      // منع الازدواج: إن وُجد استيراد ساعة لليوم نفسه فهو يشمل هذا النشاط،
+      // فيُحتسب مصدر واحد في محروق اليوم والصافي حسب مصدر المحروق المعتمد.
+      const countedInBurn = !watchConflict || settings.burnSource === "devices";
+      ctx.invalidateQueries();
+      return {
+        id: row?.id ?? 0, name, met, burnedKcal, bodyWeightKg,
+        watchConflict, countedInBurn,
+      };
+    },
+  }),
+
+  deleteSportActivity: defineAction({
+    description: "يحذف سجل نشاط رياضي مسجلًا.",
+    request: z.object({ id: z.number().int() }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      await db.delete(schema.sportActivities)
+        .where(and(eq(schema.sportActivities.id, args.id), eq(schema.sportActivities.userKey, uid(ctx))));
       ctx.invalidateQueries();
       return { ok: true };
     },

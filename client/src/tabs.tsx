@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Dumbbell, Flame, Home, Lock, Moon, Play, Square, Target, Timer, Trash2, Watch } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ArrowLeftRight, Bike, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Dumbbell, Flame, Footprints, Home, Lock, Moon, Play, Plus, RotateCcw, Settings2, Sparkles, Square, Target, Timer, Trash2, Volleyball, Watch, Waves, Zap, type LucideIcon } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
@@ -9,6 +9,7 @@ const FIELDS = actionFields<typeof Actions>();
 import { EXCHANGES, PROGRAMS, type Program } from "./programs";
 import { SPLIT_DAYS, WEEKDAY_LABELS, type Exercise } from "./workout";
 import { ExerciseGuide } from "./Guide";
+import { DeltaBadge, ExerciseStats, StrengthAnalytics, fmt as fmtVol, sessionsFor, setVolume, type LogRow } from "./Strength";
 import legsImg from "./assets/legs.webp";
 import flyImg from "./assets/fly.webp";
 import hackImg from "./assets/hack.webp";
@@ -237,17 +238,28 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
   // المنزلي الخفيف كخيار، وغيره يفتح التالية في الدورة؛ والتبديل بيدك دائمًا.
   const activeKey = selectedKey ?? loggedSplit
     ?? (workout.data?.kind === "rest" ? "rest" : gymClosedToday ? "home" : rotationNext);
-  const day = SPLIT_DAYS[activeKey] ?? SPLIT_DAYS.push!;
+  const history = useQuery({ queryKey: ["workout-history"], queryFn: () => api.getWorkoutHistory({}) });
+  const historyLogs: LogRow[] = history.data?.logs ?? [];
+  const baseDay = SPLIT_DAYS[activeKey] ?? SPLIT_DAYS.push!;
+  const planExercises = workout.data?.plans.find((p) => p.splitDay === baseDay.key)?.exercises;
+  const day = planExercises
+    ? { ...baseDay, exercises: planExercises.map((e) => ({ ...e, tip: e.tip ?? undefined })) }
+    : baseDay;
   const [inputs, setInputs] = useState<Record<string, SetInput[]>>({});
   const [timerSec, setTimerSec] = useState<number | null>(null);
   const [burnExercise, setBurnExercise] = useState<string | null>(null);
   const [guideExercise, setGuideExercise] = useState<Exercise | null>(null);
   const [selectedExerciseName, setSelectedExerciseName] = useState<string | null>(null);
+  const [restChoice, setRestChoice] = useState<number | null>(null);
+  const [doneSets, setDoneSets] = useState<Record<string, boolean>>({});
+  const [manageOpen, setManageOpen] = useState(false);
+  const [newEx, setNewEx] = useState({ name: "", muscle: "", sets: "3", reps: "10-12", restSec: "60" });
   const exerciseDetailRef = useRef<HTMLDivElement | null>(null);
   const timerRef = useRef<number | null>(null);
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ["workout"] });
+    void queryClient.invalidateQueries({ queryKey: ["workout-history"] });
     void queryClient.invalidateQueries({ queryKey: ["day"] });
   };
   const setGymClosed = useMutation({
@@ -271,6 +283,51 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
     onSuccess: invalidate,
     onError: () => onNotice("تعذّر تبديل الهدف."),
   });
+  const savePlan = useMutation({
+    mutationFn: (exercises: Exercise[]) =>
+      api.saveExercisePlan({
+        splitDay: day.key as "push" | "pull" | "legs" | "home",
+        exercises: exercises.map((e) => ({
+          name: e.name, english: e.english, muscle: e.muscle, sets: e.sets,
+          reps: e.reps, restSec: e.restSec, tip: e.tip ?? null, optional: e.optional ?? false,
+        })),
+      }),
+    onSuccess: () => { invalidate(); onNotice(`حُفظت قائمة تمارين ${day.label} بترتيبك.`); },
+    onError: () => onNotice("تعذّر حفظ قائمة التمارين — تحقق من عدم تكرار الأسماء."),
+  });
+  const swapPressPriority = () => {
+    const list = [...day.exercises];
+    const i = list.findIndex((e) => /صدر مستو/.test(e.name));
+    const j = list.findIndex((e) => /صدر عال/.test(e.name));
+    if (i < 0 || j < 0) { onNotice("تمرينا البريس المستوي والعالي غير موجودين في القائمة الحالية."); return; }
+    [list[i], list[j]] = [list[j]!, list[i]!];
+    savePlan.mutate(list);
+    onNotice(`صارت أولوية البداية لـ${list[Math.min(i, j)]!.name} في يوم الدفع.`);
+  };
+  const moveExercise = (index: number, dir: -1 | 1) => {
+    const list = [...day.exercises];
+    const target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    [list[index], list[target]] = [list[target]!, list[index]!];
+    savePlan.mutate(list);
+  };
+  const removeExercise = (name: string) => {
+    if (day.exercises.length <= 1) { onNotice("لا يمكن حذف آخر تمرين في القائمة."); return; }
+    savePlan.mutate(day.exercises.filter((e) => e.name !== name));
+    if (selectedExerciseName === name) setSelectedExerciseName(null);
+  };
+  const addExercise = () => {
+    const name = newEx.name.trim();
+    if (!name) { onNotice("اكتب اسم التمرين الجديد أولًا."); return; }
+    if (day.exercises.some((e) => e.name === name)) { onNotice("يوجد تمرين بهذا الاسم في القائمة."); return; }
+    savePlan.mutate([...day.exercises, {
+      name, english: "", muscle: newEx.muscle.trim() || "عام",
+      sets: Math.min(10, Math.max(1, Number(newEx.sets) || 3)),
+      reps: newEx.reps.trim() || "10-12",
+      restSec: Math.min(600, Math.max(0, Number(newEx.restSec) || 60)),
+    }]);
+    setNewEx({ name: "", muscle: "", sets: "3", reps: "10-12", restSec: "60" });
+  };
   const saveLogs = useMutation({
     mutationFn: () =>
       api.saveWorkoutLogs({
@@ -314,7 +371,7 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
 
   // تعبئة المدخلات من السجل المحفوظ عند تغيّر اليوم أو البيانات
   const logsKey = useMemo(
-    () => JSON.stringify(workout.data?.logs ?? []) + activeKey,
+    () => JSON.stringify(workout.data?.logs ?? []) + activeKey + day.exercises.map((e) => `${e.name}:${e.sets}`).join("|"),
     [workout.data?.logs, activeKey],
   );
   useEffect(() => {
@@ -344,6 +401,21 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
         if (cur == null || cur <= 1) {
           if (timerRef.current) window.clearInterval(timerRef.current);
           if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+          try {
+            const AudioCtor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+            if (AudioCtor) {
+              const ctxAudio = new AudioCtor();
+              [0, 0.25, 0.5].forEach((delay) => {
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+                osc.frequency.value = 880;
+                gain.gain.value = 0.15;
+                osc.connect(gain).connect(ctxAudio.destination);
+                osc.start(ctxAudio.currentTime + delay);
+                osc.stop(ctxAudio.currentTime + delay + 0.18);
+              });
+            }
+          } catch { /* التنبيه البصري والاهتزاز يكفيان إن تعذّر الصوت */ }
           return 0;
         }
         return cur - 1;
@@ -378,11 +450,45 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
   const countedThisWeek = (workout.data?.weekSessions ?? []).filter((w) =>
     ["push", "pull", "legs"].includes(w.splitDay)
     && (gymClosedWeekday == null || new Date(`${w.date}T00:00:00`).getDay() !== gymClosedWeekday)).length;
+  // الحجم الحي: وزن × تكرارات من المدخلات الحالية قبل الحفظ
+  const liveVolumeOf = (name: string) =>
+    (inputs[name] ?? []).reduce((sum, s) => sum + setVolume(s.weight ? Number(s.weight) : null, s.reps ? Number(s.reps) : null), 0);
+  const sessionVolume = day.exercises.reduce((sum, ex) => sum + liveVolumeOf(ex.name), 0);
+  const weekEnd = shiftKey(weekStart, 6);
+  const muscleOf = (name: string) =>
+    day.exercises.find((e) => e.name === name)?.muscle
+    ?? Object.values(SPLIT_DAYS).flatMap((d) => d.exercises).find((e) => e.name === name)?.muscle
+    ?? (workout.data?.plans ?? []).flatMap((p) => p.exercises).find((e) => e.name === name)?.muscle
+    ?? "أخرى";
+  const weekSavedLogs = historyLogs.filter((l) =>
+    l.date >= weekStart && l.date <= weekEnd && (activeKey === "rest" || l.date !== selectedDate));
+  const weekVolume = weekSavedLogs.reduce((sum, l) => sum + setVolume(l.weightKg, l.reps), 0)
+    + (activeKey === "rest" ? 0 : sessionVolume);
+  const muscleVolumes = (() => {
+    const map = new Map<string, number>();
+    for (const l of weekSavedLogs) {
+      const m = muscleOf(l.exercise);
+      map.set(m, (map.get(m) ?? 0) + setVolume(l.weightKg, l.reps));
+    }
+    if (activeKey !== "rest") {
+      for (const ex of day.exercises) {
+        const v = liveVolumeOf(ex.name);
+        if (v > 0) map.set(ex.muscle, (map.get(ex.muscle) ?? 0) + v);
+      }
+    }
+    return [...map.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  })();
+  const lastSessionOf = (name: string) => {
+    const past = sessionsFor(historyLogs, name).filter((s) => s.date < selectedDate);
+    return past[past.length - 1] ?? null;
+  };
   const selectDate = (key: string) => {
     setSelectedDate(key);
     setSelectedKey(null);
     setSelectedExerciseName(null);
     setBurnExercise(null);
+    setDoneSets({});
+    setManageOpen(false);
   };
   // المستخدم يختار حصة أي يوم بنفسه؛ «راحة» خيار لا قفل.
   const chooseSession = (key: string) => {
@@ -484,6 +590,8 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
         </div>
       </div>
 
+      <SportActivityCard date={selectedDate} workout={workout.data} onNotice={onNotice} invalidate={invalidate} />
+
       <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-3 shadow-sm" aria-label="يوم إغلاق الجيم أو الإجازة">
         <h3 className="flex items-center gap-2 text-sm font-bold">
           <Lock size={16} className="text-[var(--accent)]" /> يوم إغلاق الجيم / إجازة
@@ -542,6 +650,103 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
             ? "خيار خفيف بوزن الجسم ليوم إغلاق الجيم أو أي يوم تختاره؛ لا يُحتسب حصة في الدورة ولا يقدّم التدوير. اختر ما يناسبك من القائمة واترك الباقي، فلا شيء مفروض."
             : "إحماء 5–10 دقائق + مجموعة إحماء خفيفة. التمبو: نزول ببطء 2–3 ثوانٍ بمدى حركي كامل. الراحة 90 ثانية للتمارين الكبيرة و60 للعزل. زد الوزن حين تكمل أعلى التكرارات في كل المجموعات، واختم بـ15 دقيقة مشي مائل."}
         </p>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center" aria-label="حجم التمرين الحي">
+          <div className="rounded-xl bg-[var(--surface2)] p-3">
+            <span className="block text-xs text-[var(--dim)]">حجم الحصة الحي</span>
+            <b className="text-lg">{fmtVol(sessionVolume)} كجم</b>
+            <span className="block text-[10px] text-[var(--dim)]">وزن × تكرارات</span>
+          </div>
+          <div className="rounded-xl bg-[var(--surface2)] p-3">
+            <span className="block text-xs text-[var(--dim)]">حجم الأسبوع</span>
+            <b className="text-lg">{fmtVol(weekVolume)} كجم</b>
+            <span className="block text-[10px] text-[var(--dim)]">الأحد–السبت</span>
+          </div>
+          <div className="rounded-xl bg-[var(--surface2)] p-3">
+            <span className="block text-xs text-[var(--dim)]">مجموعات منجزة</span>
+            <b className="text-lg">{Object.values(doneSets).filter(Boolean).length}</b>
+            <span className="block text-[10px] text-[var(--dim)]">بمؤقت راحة تلقائي</span>
+          </div>
+        </div>
+        {muscleVolumes.length > 0 && (
+          <div className="mt-3" aria-label="الحجم الأسبوعي لكل مجموعة عضلية">
+            <h4 className="text-sm font-bold">الحجم الأسبوعي لكل عضلة (كجم)</h4>
+            <ul className="mt-2 space-y-1.5">
+              {muscleVolumes.map(([muscle, vol]) => (
+                <li key={muscle} className="flex items-center gap-2 text-sm">
+                  <span className="w-28 shrink-0 truncate">{muscle}</span>
+                  <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--surface2)]">
+                    <span className="block h-full rounded-full bg-[var(--accent)]"
+                      style={{ width: `${Math.max(4, (vol / (muscleVolumes[0]?.[1] ?? 1)) * 100)}%` }} />
+                  </span>
+                  <b className="w-16 shrink-0 text-left">{fmtVol(vol)}</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {day.key === "push" && (
+            <button type="button" onClick={swapPressPriority} disabled={savePlan.isPending}
+              aria-label="تبديل أولوية البداية بين البريس المستوي والبريس العالي"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3.5 py-2.5 text-sm font-bold text-[var(--accent)] disabled:opacity-50">
+              <ArrowLeftRight size={15} /> بدّل أولوية البريس: {(/صدر عال/.test(day.exercises.find((e) => /صدر (مستو|عال)/.test(e.name))?.name ?? "") ? "العالي أولًا الآن" : "المستوي أولًا الآن")}
+            </button>
+          )}
+          <button type="button" aria-expanded={manageOpen} onClick={() => setManageOpen(!manageOpen)}
+            className="flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3.5 py-2.5 text-sm font-bold">
+            <Settings2 size={15} /> تخصيص التمارين: إضافة وحذف وترتيب
+          </button>
+        </div>
+        {manageOpen && (
+          <div className="mt-3 rounded-xl bg-[var(--surface2)] p-3" aria-label={`تخصيص تمارين ${day.label}`}>
+            <ul className="space-y-1.5">
+              {day.exercises.map((ex, i) => (
+                <li key={ex.name} className="flex items-center gap-1.5 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate">{i + 1}. {ex.name}</b>
+                    <span className="block text-xs text-[var(--dim)]">{ex.muscle} · {ex.sets}×{ex.reps}</span>
+                  </span>
+                  <button type="button" aria-label={`رفع ${ex.name} في الترتيب`} disabled={i === 0 || savePlan.isPending}
+                    onClick={() => moveExercise(i, -1)}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] disabled:opacity-40"><ArrowUp size={15} /></button>
+                  <button type="button" aria-label={`إنزال ${ex.name} في الترتيب`} disabled={i === day.exercises.length - 1 || savePlan.isPending}
+                    onClick={() => moveExercise(i, 1)}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] disabled:opacity-40"><ArrowDown size={15} /></button>
+                  <button type="button" aria-label={`حذف ${ex.name} من القائمة`} disabled={savePlan.isPending}
+                    onClick={() => removeExercise(ex.name)}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface2)] text-[var(--danger)]"><Trash2 size={15} /></button>
+                </li>
+              ))}
+            </ul>
+            <form className="mt-3 grid grid-cols-2 gap-2" onSubmit={(e) => { e.preventDefault(); addExercise(); }}>
+              <label className="text-sm"><span className="mb-1 block text-[var(--dim)]">اسم تمرين جديد</span>
+                <input aria-label="اسم التمرين الجديد" value={newEx.name} maxLength={80}
+                  onChange={(e) => setNewEx({ ...newEx, name: e.target.value })} placeholder="مثال: سحب أرضي بالبار"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5" /></label>
+              <label className="text-sm"><span className="mb-1 block text-[var(--dim)]">العضلة</span>
+                <input aria-label="عضلة التمرين الجديد" value={newEx.muscle} maxLength={60}
+                  onChange={(e) => setNewEx({ ...newEx, muscle: e.target.value })} placeholder="مثال: ظهر"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5" /></label>
+              <label className="text-sm"><span className="mb-1 block text-[var(--dim)]">المجموعات</span>
+                <input aria-label="مجموعات التمرين الجديد" type="number" min={1} max={10} value={newEx.sets}
+                  onChange={(e) => setNewEx({ ...newEx, sets: e.target.value })}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-center" /></label>
+              <label className="text-sm"><span className="mb-1 block text-[var(--dim)]">التكرارات</span>
+                <input aria-label="تكرارات التمرين الجديد" value={newEx.reps} maxLength={30}
+                  onChange={(e) => setNewEx({ ...newEx, reps: e.target.value })} placeholder="10-12"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-center" /></label>
+              <button type="submit" disabled={savePlan.isPending}
+                className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
+                <Plus size={16} /> أضف التمرين
+              </button>
+              <button type="button" disabled={savePlan.isPending}
+                onClick={() => savePlan.mutate((SPLIT_DAYS[day.key] ?? day).exercises)}
+                className="flex items-center justify-center gap-1.5 rounded-full bg-[var(--surface)] py-3 font-bold disabled:opacity-50">
+                <RotateCcw size={15} /> استعد القائمة الافتراضية
+              </button>
+            </form>
+          </div>
+        )}
         <div className="mt-4">
           <div className="flex items-end justify-between gap-3">
             <div>
@@ -580,6 +785,12 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
                       <span className="text-[var(--dim)]">{ex.muscle}</span>
                     </span>
                     {ex.optional && <span className="mt-1 block text-xs text-[var(--warn)]">اختياري</span>}
+                    {liveVolumeOf(ex.name) > 0 && (
+                      <span className="mt-1.5 block text-xs font-bold">حجم اليوم: {fmtVol(liveVolumeOf(ex.name))} كجم</span>
+                    )}
+                    {liveVolumeOf(ex.name) > 0 && lastSessionOf(ex.name) && (
+                      <span className="mt-1 block"><DeltaBadge current={liveVolumeOf(ex.name)} previous={lastSessionOf(ex.name)!.volume} label="تدرّجك" /></span>
+                    )}
                   </span>
                 </button>
               );
@@ -621,6 +832,21 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
                   onNotice={onNotice} invalidate={invalidate} />
               )}
               {selectedExercise.tip && <p className="mt-2 text-xs text-[var(--dim)]">{selectedExercise.tip}</p>}
+              <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="مدة مؤقت الراحة التلقائي بعد إنهاء المجموعة">
+                <span className="text-sm font-bold">راحة تلقائية بعد إنهاء المجموعة:</span>
+                {[60, 90, 120].map((sec) => {
+                  const effective = restChoice ?? (selectedExercise.restSec || 90);
+                  return (
+                    <button key={sec} type="button" aria-pressed={effective === sec}
+                      aria-label={`مؤقت راحة ${sec} ثانية`}
+                      onClick={() => setRestChoice(sec)}
+                      className={`rounded-full px-3 py-2 text-sm font-bold ${effective === sec ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface)] text-[var(--dim)]"}`}>
+                      {sec}ث
+                    </button>
+                  );
+                })}
+                <span className="text-xs text-[var(--dim)]">اضغط ✓ عند إنهاء المجموعة فيبدأ العدّ مع تنبيه صوتي وبصري واهتزاز.</span>
+              </div>
               <div className="mt-3 space-y-2">
                 {(inputs[selectedExercise.name] ?? []).map((s, i) => (
                   <div key={i} className="flex items-center gap-2 text-sm">
@@ -639,16 +865,30 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
                         [selectedExercise.name]: (cur[selectedExercise.name] ?? []).map((v, j) => j === i ? { ...v, reps: e.target.value } : v),
                       }))}
                       className="min-w-0 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2 py-2.5 text-center font-semibold" />
-                    {selectedExercise.restSec > 0 && (
-                      <button type="button" aria-label={`مؤقت راحة ${selectedExercise.restSec} ثانية بعد ${selectedExercise.name}`}
-                        onClick={() => startTimer(selectedExercise.restSec)}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
-                        <Timer size={17} />
-                      </button>
-                    )}
+                    <button type="button"
+                      aria-pressed={doneSets[`${selectedExercise.name}:${i}`] ?? false}
+                      aria-label={doneSets[`${selectedExercise.name}:${i}`]
+                        ? `إلغاء إنجاز مجموعة ${i + 1} من ${selectedExercise.name}`
+                        : `إنهاء مجموعة ${i + 1} من ${selectedExercise.name} وبدء مؤقت الراحة`}
+                      onClick={() => {
+                        const key = `${selectedExercise.name}:${i}`;
+                        const nowDone = !(doneSets[key] ?? false);
+                        setDoneSets((cur) => ({ ...cur, [key]: nowDone }));
+                        if (nowDone) startTimer(restChoice ?? (selectedExercise.restSec || 90));
+                      }}
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${doneSets[`${selectedExercise.name}:${i}`] ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface)] text-[var(--dim)] ring-1 ring-[var(--border)]"}`}>
+                      <Check size={17} />
+                    </button>
+                    <button type="button" aria-label={`مؤقت راحة ${restChoice ?? (selectedExercise.restSec || 90)} ثانية بعد ${selectedExercise.name}`}
+                      onClick={() => startTimer(restChoice ?? (selectedExercise.restSec || 90))}
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                      <Timer size={17} />
+                    </button>
                   </div>
                 ))}
               </div>
+              <ExerciseStats exercise={selectedExercise} logs={historyLogs}
+                currentVolume={liveVolumeOf(selectedExercise.name)} selectedDate={selectedDate} />
               <p className="mt-3 text-xs leading-5 text-[var(--dim)]">تقدر تنتقل لتمرين ثانٍ من القائمة المصوّرة دون أن تضيع الأرقام اللي كتبتها، ثم احفظ الحصة مرة واحدة.</p>
             </div>
           </div>
@@ -675,7 +915,7 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
       )}
 
       {timerSec != null && (
-        <div className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between rounded-full bg-[var(--text)] px-5 py-3 text-[var(--bg)] shadow-lg" role="status">
+        <div className={`fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center justify-between rounded-full px-5 py-3 shadow-lg ${timerSec === 0 ? "animate-pulse bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--text)] text-[var(--bg)]"}`} role="status">
           <span className="flex items-center gap-2 font-bold"><Timer size={18} /> الراحة: {timerSec} ثانية{timerSec === 0 ? " — انتهت، المجموعة التالية!" : ""}</span>
           <button type="button" aria-label="إيقاف المؤقت" onClick={stopTimer} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20">
             <Square size={14} />
@@ -705,6 +945,8 @@ export function WorkoutTab({ date, onNotice, initialKey }: {
           </ul>
         </section>
       )}
+
+      <StrengthAnalytics logs={historyLogs} plans={workout.data?.plans ?? []} onNotice={onNotice} invalidate={invalidate} />
 
       <WatchSection date={selectedDate} workout={workout.data} onNotice={onNotice} invalidate={invalidate} />
 
@@ -827,6 +1069,202 @@ function BurnForm({ date, splitDay, exercise, bodyWeightKg, onNotice, invalidate
 
 type WorkoutData = Awaited<ReturnType<typeof api.getWorkout>>;
 
+// بطاقة نشاط اليوم / رياضة: كرة قدم وجري وسباحة وغيرها خارج الحديد.
+// المحروق بـMET مرجعي خاص بكل نشاط وشدة × وزن جسم المستخدم (الخادم هو
+// المرجع عند الحفظ؛ الجدول هنا لمعاينة التقدير قبل الحفظ فقط).
+type SportKey = "football" | "running" | "swimming" | "cycling" | "walking" | "other";
+type SportIntensity = "light" | "moderate" | "vigorous";
+const SPORT_OPTIONS: { key: SportKey; label: string; icon: LucideIcon; met: Record<SportIntensity, number> }[] = [
+  { key: "football", label: "كرة قدم", icon: Volleyball, met: { light: 5, moderate: 7, vigorous: 10 } },
+  { key: "running", label: "جري", icon: Zap, met: { light: 6, moderate: 9.8, vigorous: 11.5 } },
+  { key: "swimming", label: "سباحة", icon: Waves, met: { light: 5.8, moderate: 8.3, vigorous: 9.8 } },
+  { key: "cycling", label: "دراجة", icon: Bike, met: { light: 4, moderate: 6.8, vigorous: 10 } },
+  { key: "walking", label: "مشي", icon: Footprints, met: { light: 2.8, moderate: 3.5, vigorous: 4.3 } },
+  { key: "other", label: "أخرى بالاسم", icon: Sparkles, met: { light: 3, moderate: 5, vigorous: 7 } },
+];
+const INTENSITY_LABELS: Record<SportIntensity, string> = {
+  light: "خفيفة", moderate: "متوسطة", vigorous: "شديدة",
+};
+
+function SportActivityCard({ date, workout, onNotice, invalidate }: {
+  date: string;
+  workout: WorkoutData | undefined;
+  onNotice: (m: string) => void;
+  invalidate: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [activity, setActivity] = useState<SportKey>("football");
+  const [customName, setCustomName] = useState("");
+  const [duration, setDuration] = useState("60");
+  const [intensity, setIntensity] = useState<SportIntensity>("moderate");
+  const [error, setError] = useState("");
+  const option = SPORT_OPTIONS.find((o) => o.key === activity) ?? SPORT_OPTIONS[0]!;
+  const met = option.met[intensity];
+  const bodyWeightKg = workout?.bodyWeightKg ?? null;
+  const durationMin = Number(duration) || 0;
+  const estimate = Math.round(met * (bodyWeightKg ?? 70) * (durationMin / 60));
+  const activities = workout?.sportActivities ?? [];
+  const sportBurned = activities.reduce((sum, a) => sum + a.burnedKcal, 0);
+  const watchImport = workout?.watchImport ?? null;
+  const burnSource = workout?.burnSource ?? "auto";
+  const manualCounted = burnSource === "devices" || !watchImport;
+  const dateLabel = new Date(`${date}T00:00:00`).toLocaleDateString("ar", {
+    weekday: "long", day: "numeric", month: "long",
+  });
+  const refreshAll = () => {
+    invalidate();
+    void queryClient.invalidateQueries({ queryKey: ["coach"] });
+    void queryClient.invalidateQueries({ queryKey: ["progress"] });
+  };
+  const save = useMutation({
+    mutationFn: () => api.logSportActivity({
+      date, activity,
+      customName: activity === "other" ? customName.trim() : null,
+      durationMin, intensity,
+    }),
+    onSuccess: (r) => {
+      refreshAll();
+      if (r.watchConflict && !r.countedInBurn) {
+        onNotice(`سُجّل ${r.name} (${fmt(durationMin)} دقيقة ≈ ${fmt(r.burnedKcal)} سعرة) وصار اليوم يوم تمرين. تنبيه ازدواج: عندك استيراد ساعة اليوم ويشمل هذا النشاط، فالمحروق المحتسب في الصافي من الساعة وحدها ولا يُضاف فوقها.`);
+      } else {
+        onNotice(`سُجّل ${r.name}: نحو ${fmt(r.burnedKcal)} سعرة محروقة، وصار اليوم يوم تمرين. لا يُحتسب حصة حديد ولا يقدّم التدوير.`);
+      }
+    },
+    onError: () => setError("تعذّر الحفظ — تحقق من المدة والاسم."),
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => api.deleteSportActivity({ id }),
+    onSuccess: () => { refreshAll(); onNotice("حُذف النشاط الرياضي من سجل اليوم."); },
+    onError: () => onNotice("تعذّر حذف النشاط."),
+  });
+
+  return (
+    <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label="نشاط اليوم رياضة">
+      <h3 className="flex items-center gap-2 font-bold">
+        <Volleyball size={18} className="text-[var(--accent)]" /> نشاط اليوم / رياضة
+      </h3>
+      <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
+        لعبت كرة قدم أو جريت أو سبحت؟ سجّلها هنا بمدتها وشدتها ويُحسب محروقها في يومك،
+        ويصير اليوم يوم تمرين — دون احتسابها حصة حديد أو تقديم التدوير أو دخولها حجم العضلات وPR.
+      </p>
+      <form className="mt-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (activity === "other" && !customName.trim()) { setError("اكتب اسم النشاط الآخر أولًا."); return; }
+          if (durationMin < 1) { setError("أدخل مدة النشاط بالدقائق."); return; }
+          setError("");
+          save.mutate();
+        }}>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="اختيار النشاط الرياضي">
+          {SPORT_OPTIONS.map((o) => {
+            const Icon = o.icon;
+            const selected = activity === o.key;
+            return (
+              <button key={o.key} type="button" aria-pressed={selected}
+                aria-label={`نشاط ${o.label}`}
+                onClick={() => setActivity(o.key)}
+                className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-3 text-sm font-bold ${selected ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
+                <Icon size={20} aria-hidden />
+                {o.label}
+              </button>
+            );
+          })}
+        </div>
+        {activity === "other" && (
+          <label className="mt-3 block text-sm">
+            <span className="mb-1 block text-[var(--dim)]">اسم النشاط</span>
+            <input {...FIELDS.logSportActivity.customName} aria-label="اسم النشاط الآخر"
+              value={customName} onChange={(e) => setCustomName(e.target.value)}
+              placeholder="مثال: تنس، كرة سلة، باديل…"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5" />
+          </label>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <label className="text-sm">
+            <span className="mb-1 block text-[var(--dim)]">المدة (دقيقة)</span>
+            <input {...FIELDS.logSportActivity.durationMin} aria-label="مدة النشاط بالدقائق"
+              value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="60"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2.5 text-center text-lg font-bold" />
+          </label>
+          <div className="text-sm">
+            <span className="mb-1 block text-[var(--dim)]">مدد سريعة</span>
+            <div className="flex gap-1" role="group" aria-label="مدد سريعة بالدقائق">
+              {[30, 45, 60, 90].map((m) => (
+                <button key={m} type="button" aria-pressed={durationMin === m}
+                  aria-label={`مدة ${m} دقيقة`}
+                  onClick={() => setDuration(String(m))}
+                  className={`flex-1 rounded-full py-2.5 text-sm font-bold ${durationMin === m ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex gap-1" role="group" aria-label="شدة النشاط">
+          {(Object.keys(INTENSITY_LABELS) as SportIntensity[]).map((v) => (
+            <button key={v} type="button" aria-pressed={intensity === v}
+              aria-label={`شدة ${INTENSITY_LABELS[v]}`}
+              onClick={() => setIntensity(v)}
+              className={`flex-1 rounded-full py-2.5 text-sm font-bold ${intensity === v ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
+              {INTENSITY_LABELS[v]}
+            </button>
+          ))}
+        </div>
+        <p className="mt-3 rounded-xl bg-[var(--accent-soft)] px-3 py-2 text-center text-sm">
+          المحروق تقديريًا <b className="text-lg">{fmt(estimate)} سعرة</b>
+          <span className="block text-xs text-[var(--dim)]">
+            MET مرجعي {met} لـ{option.label} بشدة {INTENSITY_LABELS[intensity]} × وزن جسمك {bodyWeightKg ?? 70}كجم × {fmt(durationMin)} دقيقة — تقدير لا رقم قطعي
+            {bodyWeightKg == null && " (أكمل ملفك في «هدفي» لوزن أدق)"}
+          </span>
+        </p>
+        {watchImport && !manualCounted && (
+          <p className="mt-2 flex gap-2 rounded-xl bg-[var(--surface2)] px-3 py-2 text-xs leading-5 text-[var(--warn)]">
+            <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+            عندك استيراد ساعة لهذا اليوم ({fmt(watchImport.activeKcal)} سعرة نشاط) ويشمل رياضتك،
+            فالمحروق المحتسب في صافي اليوم من مصدر واحد فقط — الساعة — ولا يُضاف محروق النشاط فوقها منعًا للازدواج.
+            سجل النشاط يبقى محفوظًا بتاريخه.
+          </p>
+        )}
+        {error && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{error}</p>}
+        <button type="submit" disabled={save.isPending}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)] disabled:opacity-50">
+          <Flame size={16} /> سجّل النشاط الرياضي
+        </button>
+      </form>
+
+      {activities.length > 0 && (
+        <div className="mt-4 border-t border-[var(--border)] pt-3">
+          <h4 className="text-sm font-bold">
+            سجل نشاط {dateLabel}: {fmt(sportBurned)} سعرة محروقة
+            <span className="block text-xs font-normal text-[var(--dim)]">
+              {manualCounted
+                ? "داخلة في محروق اليوم وصافي اليوم في تبويب «اليوم»."
+                : "محفوظة في السجل، والمحتسب في الصافي من الساعة وحدها منعًا للازدواج."}
+            </span>
+          </h4>
+          <ul className="mt-2 divide-y divide-[var(--border)]">
+            {activities.map((a) => (
+              <li key={a.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                <span>
+                  <b>{a.name}</b>
+                  <span className="block text-xs text-[var(--dim)]">
+                    {fmt(a.durationMin)} دقيقة · شدة {INTENSITY_LABELS[a.intensity as SportIntensity] ?? a.intensity} · MET {a.met}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <b>{fmt(a.burnedKcal)} سعرة</b>
+                  <button type="button" aria-label={`حذف نشاط ${a.name}`} onClick={() => remove.mutate(a.id)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--danger)]"><Trash2 size={15} /></button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function WatchSection({ date, workout, onNotice, invalidate }: {
   date: string;
   workout: WorkoutData | undefined;
@@ -860,7 +1298,8 @@ function WatchSection({ date, workout, onNotice, invalidate }: {
   const sourceLabel = imported?.source === "huawei" ? "Huawei Watch / Huawei Health"
     : imported?.source === "galaxy" ? "Galaxy Watch / Samsung Health"
     : imported?.source === "apple" ? "Apple Watch / Apple Health" : "ساعة ذكية";
-  const deviceBurned = (workout?.burns ?? []).reduce((sum, b) => sum + b.burnedKcal, 0);
+  const deviceBurned = (workout?.burns ?? []).reduce((sum, b) => sum + b.burnedKcal, 0)
+    + (workout?.sportActivities ?? []).reduce((sum, a) => sum + a.burnedKcal, 0);
 
   return (
     <section className="mt-4 rounded-[var(--radius)] bg-[var(--surface)] p-4 shadow-sm" aria-label="الساعة الذكية">
@@ -927,7 +1366,7 @@ function WatchSection({ date, workout, onNotice, invalidate }: {
       <div className="mt-3">
         <span className="text-sm text-[var(--dim)]">مصدر المحروق المعتمد (لمنع الازدواج):</span>
         <div className="mt-1 flex gap-1" role="group" aria-label="مصدر السعرات المحروقة">
-          {([["auto", "تلقائي"], ["watch", "الساعة"], ["devices", "الأجهزة"]] as const).map(([v, label]) => (
+          {([["auto", "تلقائي"], ["watch", "الساعة"], ["devices", "الأجهزة والرياضة"]] as const).map(([v, label]) => (
             <button key={v} type="button" aria-pressed={workout?.burnSource === v}
               onClick={() => setSourcePref.mutate(v)}
               className={`flex-1 rounded-full py-2 text-sm font-semibold ${workout?.burnSource === v ? "bg-[var(--accent)] text-[var(--on-accent)]" : "bg-[var(--surface2)] text-[var(--dim)]"}`}>
@@ -937,7 +1376,7 @@ function WatchSection({ date, workout, onNotice, invalidate }: {
         </div>
         {imported && deviceBurned > 0 && (
           <p className="mt-2 text-xs text-[var(--warn)]">
-            عندك محروق ساعة ({fmt(imported.activeKcal)}) ومحروق أجهزة ({fmt(deviceBurned)}) — يُحتسب مصدر واحد فقط في الصافي، لا مجموعهما.
+            عندك محروق ساعة ({fmt(imported.activeKcal)}) ومحروق أجهزة ورياضة ({fmt(deviceBurned)}) — يُحتسب مصدر واحد فقط في الصافي، لا مجموعهما، لأن سعرات نشاط الساعة تشمل رياضتك وتمرينك.
           </p>
         )}
       </div>

@@ -71,6 +71,20 @@
       "when": 1798675761328,
       "tag": "0010_gym_closed_weekday",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798710697878,
+      "tag": "0011_exercise_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1798725390017,
+      "tag": "0012_sport_activities",
+      "breakpoints": true
     }
   ]
 }

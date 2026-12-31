@@ -119,6 +119,28 @@ export const watchImports = sqliteTable("watch_imports", {
   steps: integer("steps"),
 });
 
+// قائمة تمارين مخصصة لكل حصة (إضافة/حذف/إعادة ترتيب/تبديل أولوية البريس)
+export const exercisePlans = sqliteTable("exercise_plans", {
+  userKey: userKey(),
+  splitDay: text("split_day").notNull(),
+  exercisesJson: text("exercises_json").notNull(),
+}, (t) => [primaryKey({ columns: [t.userKey, t.splitDay] })]);
+
+// نشاط رياضي خارج الحديد (كرة قدم، جري…): محروق بـMET، لا يُحتسب حصة PPL
+// ولا يقدّم التدوير ولا يدخل حجم العضلات أو PR.
+export const sportActivities = sqliteTable("sport_activities", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userKey: userKey(),
+  date: text("date").notNull(),
+  activity: text("activity").notNull(),
+  name: text("name").notNull(),
+  durationMin: real("duration_min").notNull(),
+  intensity: text("intensity").notNull(),
+  met: real("met").notNull(),
+  burnedKcal: real("burned_kcal").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date()),
+});
+
 export const bodyMeasurements = sqliteTable("body_measurements", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   userKey: userKey(),
