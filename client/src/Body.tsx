@@ -22,21 +22,21 @@ interface PartDef {
 }
 
 const PARTS: PartDef[] = [
-  { key: "neck", label: "الرقبة", hint: "حول منتصف الرقبة، أسفل تفاحة آدم.", front: [[100, 56]], back: [[100, 56]] },
-  { key: "shoulders", label: "الكتفان", hint: "حول أوسع نقطة في الكتفين والذراعان مرتخيتان.", front: [[58, 82], [142, 82]], back: [[58, 82], [142, 82]] },
-  { key: "chest", label: "الصدر", hint: "حول الصدر عند مستوى الحلمتين، بعد زفير طبيعي.", front: [[100, 108]] },
-  { key: "arm_r_relaxed", label: "الذراع اليمنى — مرتخية", hint: "أوسع نقطة في العضلة والذراع ممدودة مرتخية.", front: [[48, 122]], back: [[152, 122]] },
-  { key: "arm_r_flexed", label: "الذراع اليمنى — مشدودة", hint: "أوسع نقطة والبايسبس مشدودة بأقصى قوة.", front: [[48, 122]], back: [[152, 122]] },
-  { key: "arm_l_relaxed", label: "الذراع اليسرى — مرتخية", hint: "أوسع نقطة في العضلة والذراع ممدودة مرتخية.", front: [[152, 122]], back: [[48, 122]] },
-  { key: "arm_l_flexed", label: "الذراع اليسرى — مشدودة", hint: "أوسع نقطة والبايسبس مشدودة بأقصى قوة.", front: [[152, 122]], back: [[48, 122]] },
-  { key: "forearm_r", label: "الساعد الأيمن", hint: "أوسع نقطة في الساعد والقبضة مرتخية.", front: [[40, 172]], back: [[160, 172]] },
-  { key: "forearm_l", label: "الساعد الأيسر", hint: "أوسع نقطة في الساعد والقبضة مرتخية.", front: [[160, 172]], back: [[40, 172]] },
-  { key: "waist", label: "الخصر", hint: "عند السرة أو أضيق نقطة، دون شد البطن.", front: [[100, 160]], back: [[100, 160]] },
-  { key: "hips", label: "الورك / الأرداف", hint: "حول أوسع نقطة في الأرداف.", front: [[100, 196]], back: [[100, 196]] },
-  { key: "thigh_r", label: "الفخذ الأيمن", hint: "أوسع نقطة أعلى الفخذ، واقفًا بوزن موزع.", front: [[80, 244]], back: [[120, 244]] },
-  { key: "thigh_l", label: "الفخذ الأيسر", hint: "أوسع نقطة أعلى الفخذ، واقفًا بوزن موزع.", front: [[120, 244]], back: [[80, 244]] },
-  { key: "calf_r", label: "السمانة اليمنى", hint: "أوسع نقطة في بطة الساق.", front: [[78, 330]], back: [[122, 330]] },
-  { key: "calf_l", label: "السمانة اليسرى", hint: "أوسع نقطة في بطة الساق.", front: [[122, 330]], back: [[78, 330]] },
+  { key: "neck", label: "الرقبة", hint: "حول منتصف الرقبة، أسفل تفاحة آدم.", front: [[130, 60]], back: [[130, 60]] },
+  { key: "shoulders", label: "الكتفان", hint: "حول أوسع نقطة في الكتفين والذراعان مرتخيتان.", front: [[92, 84], [168, 84]], back: [[92, 84], [168, 84]] },
+  { key: "chest", label: "الصدر", hint: "حول الصدر عند مستوى الحلمتين، بعد زفير طبيعي.", front: [[130, 112]] },
+  { key: "arm_r_relaxed", label: "الذراع اليمنى — مرتخية", hint: "أوسع نقطة في العضلة والذراع ممدودة مرتخية.", front: [[72, 118]], back: [[188, 118]] },
+  { key: "arm_r_flexed", label: "الذراع اليمنى — مشدودة", hint: "أوسع نقطة والبايسبس مشدودة بأقصى قوة.", front: [[72, 118]], back: [[188, 118]] },
+  { key: "arm_l_relaxed", label: "الذراع اليسرى — مرتخية", hint: "أوسع نقطة في العضلة والذراع ممدودة مرتخية.", front: [[188, 118]], back: [[72, 118]] },
+  { key: "arm_l_flexed", label: "الذراع اليسرى — مشدودة", hint: "أوسع نقطة والبايسبس مشدودة بأقصى قوة.", front: [[188, 118]], back: [[72, 118]] },
+  { key: "forearm_r", label: "الساعد الأيمن", hint: "أوسع نقطة في الساعد والقبضة مرتخية.", front: [[58, 168]], back: [[202, 168]] },
+  { key: "forearm_l", label: "الساعد الأيسر", hint: "أوسع نقطة في الساعد والقبضة مرتخية.", front: [[202, 168]], back: [[58, 168]] },
+  { key: "waist", label: "الخصر", hint: "عند السرة أو أضيق نقطة، دون شد البطن.", front: [[130, 158]], back: [[130, 158]] },
+  { key: "hips", label: "الورك / الأرداف", hint: "حول أوسع نقطة في الأرداف.", front: [[130, 196]], back: [[130, 196]] },
+  { key: "thigh_r", label: "الفخذ الأيمن", hint: "أوسع نقطة أعلى الفخذ، واقفًا بوزن موزع.", front: [[108, 246]], back: [[152, 246]] },
+  { key: "thigh_l", label: "الفخذ الأيسر", hint: "أوسع نقطة أعلى الفخذ، واقفًا بوزن موزع.", front: [[152, 246]], back: [[108, 246]] },
+  { key: "calf_r", label: "السمانة اليمنى", hint: "أوسع نقطة في بطة الساق.", front: [[110, 330]], back: [[150, 330]] },
+  { key: "calf_l", label: "السمانة اليسرى", hint: "أوسع نقطة في بطة الساق.", front: [[150, 330]], back: [[110, 330]] },
 ];
 
 // النقاط على الجسم تجمع المرتخية/المشدودة في نقطة واحدة لكل ذراع.
@@ -46,19 +46,19 @@ const HOTSPOTS: {
   front?: [number, number][]; back?: [number, number][];
   tape?: [number, number, number, number]; parts: PartKey[];
 }[] = [
-  { group: "neck", label: "الرقبة", color: "#f59e0b", tape: [84, 56, 116, 56], front: [[100, 56]], back: [[100, 56]], parts: ["neck"] },
-  { group: "shoulders", label: "الكتفان", color: "#38bdf8", tape: [50, 82, 150, 82], front: [[58, 82], [142, 82]], back: [[58, 82], [142, 82]], parts: ["shoulders"] },
-  { group: "chest", label: "الصدر", color: "#f472b6", tape: [64, 108, 136, 108], front: [[100, 108]], parts: ["chest"] },
-  { group: "arm_r", label: "الذراع اليمنى", color: "#a78bfa", tape: [35, 115, 61, 129], front: [[48, 122]], back: [[152, 122]], parts: ["arm_r_relaxed", "arm_r_flexed"] },
-  { group: "arm_l", label: "الذراع اليسرى", color: "#a78bfa", tape: [139, 129, 165, 115], front: [[152, 122]], back: [[48, 122]], parts: ["arm_l_relaxed", "arm_l_flexed"] },
-  { group: "forearm_r", label: "الساعد الأيمن", color: "#34d399", tape: [27, 165, 53, 179], front: [[40, 172]], back: [[160, 172]], parts: ["forearm_r"] },
-  { group: "forearm_l", label: "الساعد الأيسر", color: "#34d399", tape: [147, 179, 173, 165], front: [[160, 172]], back: [[40, 172]], parts: ["forearm_l"] },
-  { group: "waist", label: "الخصر", color: "#ff6b4a", tape: [68, 160, 132, 160], front: [[100, 160]], back: [[100, 160]], parts: ["waist"] },
-  { group: "hips", label: "الورك / الأرداف", color: "#facc15", tape: [66, 196, 134, 196], front: [[100, 196]], back: [[100, 196]], parts: ["hips"] },
-  { group: "thigh_r", label: "الفخذ الأيمن", color: "#60a5fa", tape: [62, 244, 98, 244], front: [[80, 244]], back: [[120, 244]], parts: ["thigh_r"] },
-  { group: "thigh_l", label: "الفخذ الأيسر", color: "#60a5fa", tape: [102, 244, 138, 244], front: [[120, 244]], back: [[80, 244]], parts: ["thigh_l"] },
-  { group: "calf_r", label: "السمانة اليمنى", color: "#2dd4bf", tape: [60, 330, 96, 330], front: [[78, 330]], back: [[122, 330]], parts: ["calf_r"] },
-  { group: "calf_l", label: "السمانة اليسرى", color: "#2dd4bf", tape: [104, 330, 140, 330], front: [[122, 330]], back: [[78, 330]], parts: ["calf_l"] },
+  { group: "neck", label: "الرقبة", color: "#f59e0b", tape: [117, 60, 143, 60], front: [[130, 60]], back: [[130, 60]], parts: ["neck"] },
+  { group: "shoulders", label: "الكتفان", color: "#38bdf8", tape: [86, 84, 174, 84], front: [[92, 84], [168, 84]], back: [[92, 84], [168, 84]], parts: ["shoulders"] },
+  { group: "chest", label: "الصدر", color: "#f472b6", tape: [92, 112, 168, 112], front: [[130, 112]], parts: ["chest"] },
+  { group: "arm_r", label: "الذراع اليمنى", color: "#a78bfa", tape: [60, 109, 85, 127], front: [[72, 118]], back: [[188, 118]], parts: ["arm_r_relaxed", "arm_r_flexed"] },
+  { group: "arm_l", label: "الذراع اليسرى", color: "#a78bfa", tape: [175, 127, 200, 109], front: [[188, 118]], back: [[72, 118]], parts: ["arm_l_relaxed", "arm_l_flexed"] },
+  { group: "forearm_r", label: "الساعد الأيمن", color: "#34d399", tape: [46, 161, 70, 175], front: [[58, 168]], back: [[202, 168]], parts: ["forearm_r"] },
+  { group: "forearm_l", label: "الساعد الأيسر", color: "#34d399", tape: [190, 175, 214, 161], front: [[202, 168]], back: [[58, 168]], parts: ["forearm_l"] },
+  { group: "waist", label: "الخصر", color: "#ff6b4a", tape: [98, 158, 162, 158], front: [[130, 158]], back: [[130, 158]], parts: ["waist"] },
+  { group: "hips", label: "الورك / الأرداف", color: "#facc15", tape: [92, 196, 168, 196], front: [[130, 196]], back: [[130, 196]], parts: ["hips"] },
+  { group: "thigh_r", label: "الفخذ الأيمن", color: "#60a5fa", tape: [92, 246, 124, 246], front: [[108, 246]], back: [[152, 246]], parts: ["thigh_r"] },
+  { group: "thigh_l", label: "الفخذ الأيسر", color: "#60a5fa", tape: [136, 246, 168, 246], front: [[152, 246]], back: [[108, 246]], parts: ["thigh_l"] },
+  { group: "calf_r", label: "السمانة اليمنى", color: "#2dd4bf", tape: [96, 330, 124, 330], front: [[110, 330]], back: [[150, 330]], parts: ["calf_r"] },
+  { group: "calf_l", label: "السمانة اليسرى", color: "#2dd4bf", tape: [136, 330, 164, 330], front: [[150, 330]], back: [[110, 330]], parts: ["calf_l"] },
 ];
 
 
@@ -90,37 +90,96 @@ function fmtDate(key: string): string {
   return new Date(`${key}T00:00:00`).toLocaleDateString("ar", { day: "numeric", month: "short", year: "numeric" });
 }
 
-function BodySilhouette({ back }: { back: boolean }) {
-  // رسم محتشم محايد: قميص رياضي بأكمام وشورت طويل، بلا تفاصيل عضلية.
-  const skin = "var(--surface2)";
-  const stroke = "var(--border)";
-  const shirt = "var(--accent-soft)";
-  const shorts = "var(--surface)";
+function BodySilhouette({ back, uid }: { back: boolean; uid: string }) {
+  // جسم رياضي محتشم: قميص رياضي بأكمام وشورت حتى قرب الركبة،
+  // بتدرجات ناعمة وظل خفيف، على لوحة 260×400 والجسم في المنتصف.
+  const skin = `url(#skin-${uid})`;
+  const shirt = `url(#shirt-${uid})`;
+  const shorts = `url(#shorts-${uid})`;
   return (
-    <g stroke={stroke} strokeWidth="1.5">
-      {/* الرأس والرقبة */}
-      <ellipse cx="100" cy="30" rx="17" ry="21" fill={skin} />
-      <rect x="92" y="46" width="16" height="16" rx="4" fill={skin} />
-      {/* الساعدان واليدان */}
-      <path d="M40 128 L36 160 Q35 178 42 180 Q49 182 51 164 L54 132 Z" fill={skin} />
-      <path d="M160 128 L164 160 Q165 178 158 180 Q151 182 149 164 L146 132 Z" fill={skin} />
-      <ellipse cx="43" cy="188" rx="7" ry="10" fill={skin} />
-      <ellipse cx="157" cy="188" rx="7" ry="10" fill={skin} />
-      {/* أسفل الساقين والقدمان */}
-      <path d="M74 252 L94 252 L93 296 L90 356 Q89 368 82 368 Q75 368 74 356 Z" fill={skin} />
-      <path d="M126 252 L106 252 L107 296 L110 356 Q111 368 118 368 Q125 368 126 356 Z" fill={skin} />
-      <ellipse cx="80" cy="376" rx="11" ry="6" fill={skin} />
-      <ellipse cx="120" cy="376" rx="11" ry="6" fill={skin} />
-      {/* القميص الرياضي بأكمام قصيرة */}
-      <path d="M64 70 Q100 58 136 70 L146 76 L158 112 L140 122 L134 104 L132 168 L68 168 L66 104 L60 122 L42 112 L54 76 Z"
-        fill={shirt} />
-      {/* ياقة القميص */}
+    <g>
+      <defs>
+        <linearGradient id={`skin-${uid}`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#c99a76" />
+          <stop offset="0.5" stopColor="#e0b48f" />
+          <stop offset="1" stopColor="#c99a76" />
+        </linearGradient>
+        <linearGradient id={`shirt-${uid}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#1b9aaa" />
+          <stop offset="0.55" stopColor="#11708c" />
+          <stop offset="1" stopColor="#0b4a63" />
+        </linearGradient>
+        <linearGradient id={`shorts-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3d4f6d" />
+          <stop offset="1" stopColor="#22314a" />
+        </linearGradient>
+        <radialGradient id={`glow-${uid}`} cx="0.5" cy="0.42" r="0.55">
+          <stop offset="0" stopColor="#38bdf8" stopOpacity="0.16" />
+          <stop offset="1" stopColor="#38bdf8" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      {/* هالة ناعمة وظل أرضي */}
+      <ellipse cx="130" cy="200" rx="118" ry="192" fill={`url(#glow-${uid})`} />
+      <ellipse cx="130" cy="384" rx="62" ry="9" fill="#000" opacity="0.35" />
+
+      {/* الساقان: فخذ وسمانة متناسقان حتى الكاحل */}
+      <path d="M95 246 L125 246 L121 298 Q127 322 122 348 Q120 366 111 366 Q102 366 100 348 Q95 322 99 298 Z" fill={skin} />
+      <path d="M165 246 L135 246 L139 298 Q133 322 138 348 Q140 366 149 366 Q158 366 160 348 Q165 322 161 298 Z" fill={skin} />
+      {back && (
+        <g fill="none" stroke="#a97c5a" strokeWidth="1.4" opacity="0.55" strokeLinecap="round">
+          <path d="M104 312 Q110 326 104 342" />
+          <path d="M156 312 Q150 326 156 342" />
+        </g>
+      )}
+      {/* حذاء رياضي */}
+      <path d="M96 366 Q94 380 106 381 L124 381 Q130 381 129 374 Q128 366 118 364 L104 362 Q97 361 96 366 Z" fill="#e8edf5" />
+      <path d="M164 366 Q166 380 154 381 L136 381 Q130 381 131 374 Q132 366 142 364 L156 362 Q163 361 164 366 Z" fill="#e8edf5" />
+      <path d="M96 377 L129 377 M131 377 L164 377" stroke="#ff6b4a" strokeWidth="3" strokeLinecap="round" />
+
+      {/* الذراعان مائلتان قليلًا عن الجسم */}
+      <path d="M94 80 Q68 88 61 114 Q54 146 50 180 Q48 195 57 196 Q66 197 68 184 Q74 148 83 122 Q89 102 100 92 Z" fill={skin} />
+      <path d="M166 80 Q192 88 199 114 Q206 146 210 180 Q212 195 203 196 Q194 197 192 184 Q186 148 177 122 Q171 102 160 92 Z" fill={skin} />
+      <ellipse cx="58" cy="202" rx="7.5" ry="10" fill={skin} />
+      <ellipse cx="202" cy="202" rx="7.5" ry="10" fill={skin} />
+
+      {/* الرقبة والرأس */}
+      <path d="M120 48 L140 48 L141 70 Q130 76 119 70 Z" fill={skin} />
+      <path d="M120 56 Q130 62 140 56 L140 66 Q130 71 120 66 Z" fill="#a97c5a" opacity="0.45" />
+      <circle cx="111" cy="36" r="4.5" fill={skin} />
+      <circle cx="149" cy="36" r="4.5" fill={skin} />
+      <ellipse cx="130" cy="34" rx="19" ry="23" fill={skin} />
+      <path d="M111 32 Q110 10 130 9 Q150 10 149 32 Q146 20 130 19 Q114 20 111 32 Z" fill="#2b211c" />
+      {back && <path d="M112 26 Q130 16 148 26 L147 44 Q130 36 113 44 Z" fill="#2b211c" />}
+
+      {/* القميص الرياضي: أكتاف عريضة وخصر أضيق بخطوط منحنية */}
+      <path d="M104 66 Q130 78 156 66 L174 74 Q186 80 184 98 L176 128 Q171 152 173 180 L87 180 Q89 152 84 128 L76 98 Q74 80 86 74 Z" fill={shirt} />
+      {/* كمّان */}
+      <path d="M90 72 Q66 78 57 104 Q68 116 84 121 Q90 98 99 86 Z" fill={shirt} />
+      <path d="M170 72 Q194 78 203 104 Q192 116 176 121 Q170 98 161 86 Z" fill={shirt} />
+      <path d="M60 101 Q70 112 83 117 M200 101 Q190 112 177 117" fill="none" stroke="#ff6b4a" strokeWidth="3" strokeLinecap="round" />
+      {/* ياقة وتفاصيل قماش خفيفة */}
       {back
-        ? <path d="M86 62 Q100 68 114 62" fill="none" stroke="var(--dim)" strokeWidth="1.5" />
-        : <path d="M86 62 Q100 76 114 62" fill="none" stroke="var(--dim)" strokeWidth="1.5" />}
-      {/* الشورت الطويل حتى قرب الركبة */}
-      <path d="M68 168 L132 168 L130 258 L104 258 L100 214 L96 258 L70 258 Z" fill={shorts} />
-      <line x1="68" y1="180" x2="132" y2="180" stroke="var(--dim)" strokeWidth="1" opacity="0.5" />
+        ? <path d="M114 64 Q130 71 146 64" fill="none" stroke="#0b3d52" strokeWidth="3" strokeLinecap="round" />
+        : <path d="M114 64 Q130 80 146 64" fill="none" stroke="#0b3d52" strokeWidth="3" strokeLinecap="round" />}
+      {back ? (
+        <path d="M130 78 L130 172" stroke="#0b3d52" strokeWidth="1.6" opacity="0.5" strokeLinecap="round" />
+      ) : (
+        <g fill="none" stroke="#0b3d52" strokeWidth="1.6" opacity="0.45" strokeLinecap="round">
+          <path d="M98 104 Q114 114 128 106" />
+          <path d="M162 104 Q146 114 132 106" />
+          <path d="M104 138 Q130 146 156 138" />
+        </g>
+      )}
+      <path d="M87 172 L173 172 L173 180 L87 180 Z" fill="#0b3d52" opacity="0.55" />
+
+      {/* الشورت حتى قرب الركبة */}
+      <path d="M87 180 L173 180 L171 258 Q156 264 140 260 L132 222 Q130 216 128 222 L120 260 Q104 264 89 258 Z" fill={shorts} />
+      <path d="M87 180 L173 180 L173 190 L87 190 Z" fill="#18263c" />
+      <path d="M90 192 L90 254 M170 192 L170 254" stroke="#ff6b4a" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
+      {back
+        ? <g fill="none" stroke="#18263c" strokeWidth="1.6"><rect x="98" y="198" width="20" height="16" rx="3" /><rect x="142" y="198" width="20" height="16" rx="3" /></g>
+        : <path d="M92 196 Q102 204 104 214 M168 196 Q158 204 156 214" fill="none" stroke="#18263c" strokeWidth="1.6" strokeLinecap="round" />}
     </g>
   );
 }
@@ -229,73 +288,121 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
   const openWeightEntry = () => { setEntryKind("weight"); setError(""); setEntryOpen(true); };
   const closeEntry = () => { setEntryOpen(false); setValue(""); setError(""); };
 
-  // جسما «قبل / بعد»: قبل = القياس السابق، بعد = آخر قياس
+  // تسميات خارج الجسم على الجانبين: كل تسمية في صفها وحدها،
+  // وخط إرشادي رفيع يصلها بموضع القياس دون أن يمر فوق أي تسمية أخرى.
+  const sideLabels: {
+    group: string; text: string; side: "left" | "right"; y: number;
+    from: [number, number]; parts: PartKey[]; color: string;
+  }[] = [
+    { group: "neck", text: "الرقبة", side: "left", y: 60, from: [117, 60], parts: ["neck"], color: "#f59e0b" },
+    { group: "shoulders", text: "الكتفان", side: "right", y: 84, from: [174, 84], parts: ["shoulders"], color: "#38bdf8" },
+    ...(view === "front"
+      ? [{ group: "chest", text: "الصدر", side: "right" as const, y: 112, from: [168, 112] as [number, number], parts: ["chest"] as PartKey[], color: "#f472b6" }]
+      : []),
+    { group: "arm", text: "الذراع", side: "left", y: 118, from: [62, 118],
+      parts: view === "front" ? ["arm_r_relaxed", "arm_r_flexed"] : ["arm_l_relaxed", "arm_l_flexed"], color: "#a78bfa" },
+    { group: "waist", text: "الخصر", side: "left", y: 158, from: [98, 158], parts: ["waist"], color: "#ff6b4a" },
+    { group: "forearm", text: "الساعد", side: "right", y: 168, from: [202, 168],
+      parts: view === "front" ? ["forearm_l"] : ["forearm_r"], color: "#34d399" },
+    { group: "hips", text: "الورك", side: "right", y: 198, from: [168, 198], parts: ["hips"], color: "#facc15" },
+    { group: "thigh", text: "الفخذ", side: "left", y: 246, from: [92, 246],
+      parts: view === "front" ? ["thigh_r"] : ["thigh_l"], color: "#60a5fa" },
+    { group: "calf", text: "السمانة", side: "right", y: 330, from: [164, 330],
+      parts: view === "front" ? ["calf_l"] : ["calf_r"], color: "#2dd4bf" },
+  ];
+
+  const shownFor = (parts: PartKey[], mode: "before" | "after") => {
+    const merged = parts
+      .flatMap((part) => byPart.get(part) ?? [])
+      .sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1));
+    return mode === "after" ? merged[merged.length - 1] : merged[merged.length - 2];
+  };
+
   const renderFigure = (mode: "before" | "after") => (
-    <figure className="rounded-2xl bg-[var(--surface2)] p-2">
-      <figcaption className={`mb-1 text-center text-base font-extrabold ${mode === "after" ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
-        {mode === "before" ? "قبل" : "بعد"}
+    <figure className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[radial-gradient(120%_90%_at_50%_0%,#1d2c47_0%,#141f33_55%,#101827_100%)] px-1 pb-1 pt-2">
+      <figcaption className="mb-0.5 flex items-center justify-center gap-1.5 text-base font-extrabold">
+        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${mode === "after" ? "bg-[var(--accent)]" : "bg-[var(--dim)]"}`} />
+        <span className={mode === "after" ? "text-[var(--accent)]" : "text-[var(--dim)]"}>
+          {mode === "before" ? "قبل" : "بعد"}
+        </span>
       </figcaption>
-      <svg viewBox="0 0 200 392" className="block w-full" role="group"
+      <svg viewBox="0 0 260 392" className="block w-full" role="group"
         aria-label={`جسم ${mode === "before" ? "قبل" : "بعد"} ${view === "front" ? "الأمامي" : "الخلفي"}`}>
-        <BodySilhouette back={view === "back"} />
+        {/* الخطوط الإرشادية أولًا: يغطي الجسم أوسطها فلا تعبر فوقه */}
+        {sideLabels.map((lab) => (
+          <line key={`leader-${lab.group}`} pointerEvents="none"
+            x1={lab.side === "left" ? 46 : 214} y1={lab.y} x2={lab.from[0]} y2={lab.from[1]}
+            stroke={lab.color} strokeWidth="1" strokeDasharray="2.5 3" opacity="0.65" strokeLinecap="round" />
+        ))}
+        <BodySilhouette back={view === "back"} uid={`${mode}-${view}`} />
+        {/* خطوط شريط القياس الرفيعة عند مواضعها الصحيحة */}
         {HOTSPOTS.map((spot) => {
           if (!spot.tape) return null;
           if (view === "back" && !spot.back) return null;
           const [x1, y1, x2, y2] = spot.tape;
-          const mx = (v: number) => (view === "back" ? 200 - v : v);
+          const mx = (v: number) => (view === "back" ? 260 - v : v);
           const active = spot.parts.includes(selected);
           return (
-            <line key={`tape-${spot.group}`} pointerEvents="none"
-              x1={mx(x1)} y1={y1} x2={mx(x2)} y2={y2}
-              stroke={spot.color} strokeWidth={active ? 5 : 3}
-              strokeDasharray="5 4" strokeLinecap="round" opacity={active ? 1 : 0.75}
-              className={active ? "animate-pulse" : undefined} />
+            <g key={`tape-${spot.group}`} pointerEvents="none">
+              <line x1={mx(x1)} y1={y1} x2={mx(x2)} y2={y2}
+                stroke="#0e1420" strokeWidth={active ? 5 : 4} strokeLinecap="round" opacity="0.45" />
+              <line x1={mx(x1)} y1={y1} x2={mx(x2)} y2={y2}
+                stroke={spot.color} strokeWidth={active ? 3 : 2} strokeLinecap="round"
+                opacity={active ? 1 : 0.9} className={active ? "animate-pulse" : undefined} />
+            </g>
           );
         })}
+        {/* نقاط لمس صغيرة واضحة، ومساحة لمس واسعة غير مرئية حولها */}
         {HOTSPOTS.map((spot) => {
           const points = view === "front" ? spot.front : spot.back;
           if (!points) return null;
           const active = spot.parts.includes(selected);
-          const merged = spot.parts
-            .flatMap((part) => byPart.get(part) ?? [])
-            .sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1));
-          const shown = mode === "after" ? merged[merged.length - 1] : merged[merged.length - 2];
-          const shortLabel = spot.label.replace("الذراع ", "ذراع ").replace("الساعد ", "ساعد ")
-            .replace("الفخذ ", "فخذ ").replace("السمانة ", "سمانة ").replace("الورك / الأرداف", "الورك");
+          const shown = shownFor(spot.parts, mode);
           return points.map(([x, y], i) => (
             <g key={`${spot.group}-${i}`}>
-              <circle cx={x} cy={y} r="21" fill="transparent" role="button" tabIndex={0}
+              <circle cx={x} cy={y} r={active ? 5.5 : 4} pointerEvents="none"
+                fill={active ? "var(--accent)" : shown ? spot.color : "#e8edf5"}
+                stroke="#0e1420" strokeWidth="1.6" />
+              <circle cx={x} cy={y} r="20" fill="transparent" role="button" tabIndex={0}
                 aria-label={`إدخال قياس ${spot.label}${points.length > 1 ? ` نقطة ${i + 1}` : ""} في جسم ${mode === "before" ? "قبل" : "بعد"}${shown ? `، القياس المعروض ${shown.valueCm} سم` : ""}`}
                 className="cursor-pointer"
                 onClick={() => pick(spot.parts[0]!)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(spot.parts[0]!); } }} />
-              <circle cx={x} cy={y} r={active ? 9 : 7} pointerEvents="none"
-                fill={active ? "var(--accent)" : shown ? "var(--good)" : "var(--surface)"}
-                stroke={active ? "var(--accent)" : shown ? "var(--good)" : "var(--dim)"} strokeWidth="2" />
-              {shown && i === 0 && (
-                <text x={x} y={y - 14} textAnchor="middle" pointerEvents="none"
-                  fontSize="11" fontWeight="800" fill="var(--text)"
-                  stroke="var(--surface2)" strokeWidth="3.5" style={{ paintOrder: "stroke" }}>
-                  {shown.valueCm}
-                </text>
-              )}
-              {i === 0 && ["neck", "shoulders", "chest", "waist", "hips"].includes(spot.group) && (
-                <text
-                  x={spot.group === "shoulders" ? 100 : spot.group === "neck" ? x - 13 : x + 13}
-                  y={spot.group === "shoulders" ? y - 12 : y + 4}
-                  textAnchor={spot.group === "shoulders" ? "middle" : spot.group === "neck" ? "end" : "start"}
-                  pointerEvents="none" fontSize="10.5" fontWeight="800" fill="var(--text)"
-                  stroke="var(--surface2)" strokeWidth="3.5" style={{ paintOrder: "stroke" }}>
-                  {shortLabel}
+            </g>
+          ));
+        })}
+        {/* التسميات خارج الجسم، والنقر عليها يفتح الإدخال أيضًا */}
+        {sideLabels.map((lab) => {
+          const active = lab.parts.includes(selected);
+          const shown = shownFor(lab.parts, mode);
+          const x = lab.side === "left" ? 3 : 257;
+          return (
+            <g key={`label-${lab.group}`} className="cursor-pointer"
+              role="button" tabIndex={0}
+              aria-label={`إدخال قياس ${lab.text} في جسم ${mode === "before" ? "قبل" : "بعد"}${shown ? `، القياس المعروض ${shown.valueCm} سم` : ""}`}
+              onClick={() => pick(lab.parts[0]!)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(lab.parts[0]!); } }}>
+              <rect x={lab.side === "left" ? 0 : 212} y={lab.y - 13} width="48" height="26" fill="transparent" />
+              <circle cx={lab.side === "left" ? 46 : 214} cy={lab.y} r="2.2" fill={lab.color} pointerEvents="none" />
+              <text x={x} y={shown ? lab.y - 1 : lab.y + 4} pointerEvents="none" direction="ltr"
+                textAnchor={lab.side === "left" ? "start" : "end"}
+                fontSize="13.5" fontWeight="800"
+                fill={active ? "var(--accent)" : "var(--text)"}>
+                {lab.text}
+              </text>
+              {shown && (
+                <text x={x} y={lab.y + 13} pointerEvents="none" direction="ltr"
+                  textAnchor={lab.side === "left" ? "start" : "end"}
+                  fontSize="11.5" fontWeight="800" fill={lab.color}>
+                  {shown.valueCm} سم
                 </text>
               )}
             </g>
-          ));
+          );
         })}
       </svg>
     </figure>
   );
-
   return (
     <div className="pt-4">
       <h2 className="flex items-center gap-2 text-lg font-bold">
@@ -319,7 +426,7 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
           {renderFigure("after")}
         </div>
         <p className="mt-2 text-center text-xs leading-5 text-[var(--dim)]">
-          «قبل» يعرض القياس السابق و«بعد» آخر قياس، والخطوط المنقطة الملونة هي أماكن شريط القياس الصحيحة.
+          «قبل» يعرض القياس السابق و«بعد» آخر قياس، والخطوط الملونة الرفيعة على الجسم هي أماكن شريط القياس الصحيحة، والتسميات على الجانبين.
           انقر أي نقطة أو أي حقل في الجدول تحت، وستفتح نافذة إدخال القياس الجديد. اليمين واليسار من جهة جسمك أنت.
         </p>
       </section>
