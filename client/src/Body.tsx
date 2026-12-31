@@ -448,7 +448,8 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
     const merged = parts
       .flatMap((part) => byPart.get(part) ?? [])
       .sort((a, b) => (a.date === b.date ? a.id - b.id : a.date < b.date ? -1 : 1));
-    return mode === "after" ? merged[merged.length - 1] : merged[merged.length - 2];
+    // أول قياس هو الأساس ويظهر في «قبل»؛ «بعد» أحدث قياس ولا يظهر إلا بقياسين فأكثر
+    return mode === "before" ? merged[0] : merged.length > 1 ? merged[merged.length - 1] : undefined;
   };
 
   const renderFigure = (mode: "before" | "after") => (
@@ -567,8 +568,8 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
           </div>
           {PARTS.map((part) => {
             const h = byPart.get(part.key) ?? [];
-            const cur = h[h.length - 1];
-            const before = h[h.length - 2];
+            const before = h[0];
+            const cur = h.length > 1 ? h[h.length - 1] : undefined;
             const diff = cur && before ? cur.valueCm - before.valueCm : null;
             return (
               <button key={part.key} type="button" onClick={() => pick(part.key)}
@@ -584,16 +585,23 @@ export function BodyTab({ onNotice }: { onNotice: (m: string) => void }) {
               </button>
             );
           })}
+          {(() => {
+            const firstWeight = weights[0];
+            const curWeight = weights.length > 1 ? weights[weights.length - 1] : undefined;
+            const wDiff = firstWeight && curWeight ? curWeight.weightKg - firstWeight.weightKg : null;
+            return (
           <button type="button" onClick={openWeightEntry}
-            aria-label={`حقل الوزن: قبل ${prevWeight ? `${prevWeight.weightKg} كجم` : "لا قياس"}، بعد ${lastWeight ? `${lastWeight.weightKg} كجم` : "لا قياس"} — انقر لإدخال وزن جديد`}
+            aria-label={`حقل الوزن: قبل ${firstWeight ? `${firstWeight.weightKg} كجم` : "لا قياس"}، بعد ${curWeight ? `${curWeight.weightKg} كجم` : "لا قياس"} — انقر لإدخال وزن جديد`}
             className="grid w-full grid-cols-[1.4fr_1fr_1fr_1fr] items-center border-t border-[var(--border)] px-3 py-2.5 text-center text-sm">
             <span className="text-start font-semibold">الوزن (كجم)</span>
-            <span className="text-[var(--dim)]">{prevWeight ? prevWeight.weightKg : "—"}</span>
-            <span className="font-extrabold">{lastWeight ? lastWeight.weightKg : "—"}</span>
-            <span className={!lastWeight || !prevWeight ? "text-[var(--dim)]" : lastWeight.weightKg > prevWeight.weightKg ? "font-bold text-[var(--warn)]" : lastWeight.weightKg < prevWeight.weightKg ? "font-bold text-[var(--good)]" : "text-[var(--dim)]"}>
-              {lastWeight && prevWeight ? `${lastWeight.weightKg - prevWeight.weightKg > 0 ? "+" : ""}${(lastWeight.weightKg - prevWeight.weightKg).toFixed(1)}` : "—"}
+            <span className="text-[var(--dim)]">{firstWeight ? firstWeight.weightKg : "—"}</span>
+            <span className="font-extrabold">{curWeight ? curWeight.weightKg : "—"}</span>
+            <span className={wDiff == null ? "text-[var(--dim)]" : wDiff > 0 ? "font-bold text-[var(--warn)]" : wDiff < 0 ? "font-bold text-[var(--good)]" : "text-[var(--dim)]"}>
+              {wDiff == null ? "—" : `${wDiff > 0 ? "+" : ""}${wDiff.toFixed(1)}`}
             </span>
           </button>
+            );
+          })()}
         </div>
       </section>
 
